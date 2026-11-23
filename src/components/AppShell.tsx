@@ -26,10 +26,10 @@ export function AppShell({ user, children }: AppShellProps) {
   const router = useRouter();
 
   const navItems = [
-    { href: "/", label: "Panel Principal", icon: LayoutDashboard, adminOnly: false },
+    { href: "/", label: "Resumen", icon: LayoutDashboard, adminOnly: false },
     { href: "/emitir", label: "Emitir DTE", icon: FilePlus2, adminOnly: false },
     { href: "/empresa", label: "Datos Empresa", icon: Building2, adminOnly: true },
-    { href: "/caf", label: "Folios CAF y Cert.", icon: FileKey2, adminOnly: true },
+    { href: "/caf", label: "Folios CAF", icon: FileKey2, adminOnly: true },
   ].filter((item) => !item.adminOnly || user.rol === "ADMIN");
 
   async function handleLogout() {
@@ -40,7 +40,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <div className="min-h-screen flex bg-slate-50">
-      <aside className="w-64 bg-[#102B42] text-white flex flex-col justify-between shrink-0">
+      <aside className="w-64 h-screen sticky top-0 bg-[#102B42] text-white flex flex-col justify-between shrink-0">
         <div>
           <div className="p-6 border-b border-slate-700/60">
             <div className="flex items-center gap-2.5">
@@ -80,8 +80,8 @@ export function AppShell({ user, children }: AppShellProps) {
           <div className="px-2">
             <p className="text-xs font-semibold text-white truncate">{user.nombre}</p>
             <p className="text-[11px] text-slate-300 truncate">{user.email}</p>
-            <span className="inline-block mt-1.5 px-2 py-0.5 text-[10px] font-bold rounded bg-sky-500/25 text-sky-200 border border-sky-400/30">
-              ROL: {user.rol}
+            <span className="inline-block mt-1.5 px-2 py-0.5 text-[10px] font-semibold rounded bg-sky-500/25 text-sky-200 border border-sky-400/30">
+              {user.rol === "ADMIN" ? "Administrador" : "Emisor"}
             </span>
           </div>
           <button
@@ -94,7 +94,7 @@ export function AppShell({ user, children }: AppShellProps) {
         </div>
       </aside>
 
-      <main className="flex-1 p-8 overflow-y-auto">{children}</main>
+      <main className="flex-1 p-6 md:p-8 overflow-y-auto min-w-0">{children}</main>
     </div>
   );
 }

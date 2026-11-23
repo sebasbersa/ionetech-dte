@@ -6,30 +6,35 @@ import { RutValidator } from "@/domain/rut";
 import { getIonetaxClient } from "@/services/ionetax-client";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  }
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+    if (session.rol !== "ADMIN") {
+      return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
+    }
 
-  const cafs = await prisma.archivoCaf.findMany({
-    where: { empresaId: session.empresaId },
-    orderBy: [{ tipoDte: "asc" }, { createdAt: "desc" }],
-  });
-
-  const enriched = cafs.map((caf) => {
-    const health = CafPolicy.evaluate({
-      folioDesde: caf.folioDesde,
-      folioHasta: caf.folioHasta,
-      folioActual: caf.folioActual,
-      fechaVencimiento: caf.fechaVencimiento,
+    const cafs = await prisma.archivoCaf.findMany({
+      where: { empresaId: session.empresaId },
+      orderBy: [{ tipoDte: "asc" }, { createdAt: "desc" }],
     });
-    return {
-      ...caf,
-      health,
-    };
-  });
 
-  return NextResponse.json({ cafs: enriched });
+    const enriched = cafs.map((caf) => ({
+      ...caf,
+      health: CafPolicy.evaluate({
+        folioDesde: caf.folioDesde,
+        folioHasta: caf.folioHasta,
+        folioActual: caf.folioActual,
+        fechaVencimiento: caf.fechaVencimiento,
+      }),
+    }));
+
+    return NextResponse.json({ cafs: enriched });
+  } catch (err) {
+    console.error("CAF GET error:", err);
+    return NextResponse.json({ error: "Error al obtener folios CAF" }, { status: 500 });
+  }
 }
 
 export async function POST(req: Request) {
@@ -78,8 +83,32 @@ export async function POST(req: Request) {
       );
     }
 
+    // Verificar solapamiento de rangos para el mismo tipo de DTE
+    const overlapping = await prisma.archivoCaf.findFirst({
+      where: {
+        empresaId: empresa.id,
+        tipoDte: parsed.tipoDte,
+        folioDesde: { lte: parsed.folioHasta },
+        folioHasta: { gte: parsed.folioDesde },
+      },
+    });
+    if (overlapping) {
+      return NextResponse.json(
+        {
+          error: `El rango ${parsed.folioDesde}-${parsed.folioHasta} se solapa con un CAF ya registrado (${overlapping.folioDesde}-${overlapping.folioHasta}).`,
+        },
+        { status: 400 }
+      );
+    }
+
     const apiClient = getIonetaxClient();
     const apiRes = await apiClient.cargarCaf(empresa.rut, String(xmlContenido));
+    if (apiRes.estado !== 1) {
+      return NextResponse.json(
+        { error: apiRes.mensaje || "La API rechazó el archivo CAF" },
+        { status: 502 }
+      );
+    }
 
     const created = await prisma.archivoCaf.create({
       data: {
@@ -92,11 +121,11 @@ export async function POST(req: Request) {
         fechaVencimiento: parsed.fechaVencimiento,
         xmlContenido: String(xmlContenido),
         estado: "ACTIVO",
-        sincronizadoApi: apiRes.estado === 1,
+        sincronizadoApi: true,
       },
     });
 
-    return NextResponse.json({ ok: true, caf: created, apiMensaje: apiRes.mensaje });
+    return NextResponse.json({ ok: true, caf: created });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error procesando archivo CAF";
     return NextResponse.json({ error: message }, { status: 400 });

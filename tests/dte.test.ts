@@ -58,4 +58,12 @@ describe("DteCalculator & DtePayloadBuilder (Emisión JSON - RF_03)", () => {
       })
     ).toThrow();
   });
+
+  it("calcula totales seguros en calculateDisplayTotals cuando hay cantidad 0 o NaN en UI", () => {
+    const totals = DteCalculator.calculateDisplayTotals(33, [
+      { nmbItem: "ITEM", qtyItem: Number.NaN, prcItem: 5000 },
+    ]);
+    expect(totals.mntTotal).toBe(0);
+    expect(Number.isNaN(totals.mntTotal)).toBe(false);
+  });
 });

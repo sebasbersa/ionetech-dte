@@ -25,7 +25,7 @@ export interface CafHealthStatus {
 const SII_CAF_VIGENCY_DAYS = 180; // 6 meses según normativa SII vigente
 
 /**
- * Parser XML y motor de políticas de vigencia para archivos CAF del SII (RF_07 y RF_08).
+ * Parser XML y motor de políticas de vigencia para archivos CAF del SII.
  */
 export class CafXmlParser {
   private static parser = new XMLParser({
@@ -34,9 +34,6 @@ export class CafXmlParser {
     trimValues: true,
   });
 
-  /**
-   * Extrae y valida la estructura de un archivo CAF en formato XML oficial del SII.
-   */
   static parse(xmlContent: string): ParsedCaf {
     if (!xmlContent || !xmlContent.includes("<AUTORIZACION") || !xmlContent.includes("<CAF")) {
       throw new Error("El archivo no corresponde a un XML CAF válido del SII");
@@ -61,13 +58,26 @@ export class CafXmlParser {
     if (!Number.isInteger(tipoDte) || tipoDte <= 0) {
       throw new Error("Tipo de DTE inválido en el CAF");
     }
-    if (!Number.isInteger(folioDesde) || !Number.isInteger(folioHasta) || folioDesde > folioHasta) {
+    if (
+      !Number.isInteger(folioDesde) ||
+      !Number.isInteger(folioHasta) ||
+      folioDesde < 1 ||
+      folioDesde > folioHasta
+    ) {
       throw new Error("Rango de folios inválido en el CAF");
     }
 
-    const fechaAutorizacion = new Date(`${fechaStr}T00:00:00.000Z`);
-    if (Number.isNaN(fechaAutorizacion.getTime())) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
       throw new Error(`Fecha de autorización inválida en el CAF: ${fechaStr}`);
+    }
+    const [y, m, d] = fechaStr.split("-").map(Number);
+    const fechaAutorizacion = new Date(Date.UTC(y, m - 1, d));
+    if (
+      fechaAutorizacion.getUTCFullYear() !== y ||
+      fechaAutorizacion.getUTCMonth() !== m - 1 ||
+      fechaAutorizacion.getUTCDate() !== d
+    ) {
+      throw new Error(`Fecha de autorización inexistente en el CAF: ${fechaStr}`);
     }
 
     const fechaVencimiento = new Date(fechaAutorizacion);
@@ -84,9 +94,6 @@ export class CafXmlParser {
   }
 }
 
-/**
- * Evalúa la vigencia, disponibilidad y alertas de un lote CAF respecto a la fecha actual.
- */
 export class CafPolicy {
   static evaluate(
     params: {
@@ -98,8 +105,10 @@ export class CafPolicy {
     referenceDate: Date = new Date()
   ): CafHealthStatus {
     const totalFolios = Math.max(1, params.folioHasta - params.folioDesde + 1);
-    const foliosDisponibles = Math.max(0, params.folioHasta - params.folioActual + 1);
-    const porcentajeDisponible = Math.round((foliosDisponibles / totalFolios) * 100);
+    const effectiveCurrent = Math.max(params.folioDesde, params.folioActual);
+    const foliosDisponibles = Math.max(0, params.folioHasta - effectiveCurrent + 1);
+    const rawPercent = (foliosDisponibles / totalFolios) * 100;
+    const porcentajeDisponible = Math.round(rawPercent);
 
     const refUtc = Date.UTC(
       referenceDate.getUTCFullYear(),
@@ -115,11 +124,11 @@ export class CafPolicy {
     const diasParaVencer = Math.floor((expUtc - refUtc) / (1000 * 60 * 60 * 24));
     const vencidoPorFecha = diasParaVencer < 0;
     const agotado = foliosDisponibles <= 0;
-    const alertaBajoStock = !agotado && porcentajeDisponible < 10;
+    const alertaBajoStock = !agotado && rawPercent < 10;
 
     let motivoBloqueo: string | undefined;
     if (vencidoPorFecha) {
-      motivoBloqueo = `CAF vencido hace ${Math.abs(diasParaVencer)} día(s). Suba un nuevo CAF vigente para evitar emitir folios inválidos ante el SII.`;
+      motivoBloqueo = `CAF vencido hace ${Math.abs(diasParaVencer)} día(s). Cargue un nuevo CAF vigente.`;
     } else if (agotado) {
       motivoBloqueo = "Rango de folios CAF agotado.";
     }

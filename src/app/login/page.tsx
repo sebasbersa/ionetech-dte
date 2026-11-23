@@ -33,18 +33,8 @@ export default function LoginPage() {
       router.push("/");
       router.refresh();
     } catch {
-      setError("Error de conexión con el servidor");
+      setError("No se pudo conectar con el servidor");
       setLoading(false);
-    }
-  }
-
-  function fillDemo(rol: "ADMIN" | "EMISOR") {
-    if (rol === "ADMIN") {
-      setEmail("admin@ionetech.cl");
-      setPassword("Admin2026!");
-    } else {
-      setEmail("emisor@ionetech.cl");
-      setPassword("Emisor2026!");
     }
   }
 
@@ -55,9 +45,9 @@ export default function LoginPage() {
           <div className="w-12 h-12 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center mx-auto mb-3">
             <ShieldCheck className="w-6 h-6 text-sky-300" />
           </div>
-          <h1 className="text-xl font-bold">Ionetech — Facturación DTE</h1>
+          <h1 className="text-xl font-bold">Ionetech DTE</h1>
           <p className="text-xs text-slate-300 mt-1">
-            Acceso a Plataforma Web e Integración IoneTax API
+            Sistema de Facturación Electrónica
           </p>
         </div>
 
@@ -107,30 +97,8 @@ export default function LoginPage() {
             disabled={loading}
             className="w-full py-2.5 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {loading ? "Validando..." : "Iniciar Sesión"}
+            {loading ? "Ingresando..." : "Iniciar sesión"}
           </button>
-
-          <div className="pt-3 border-t border-slate-100">
-            <p className="text-[11px] text-slate-500 text-center mb-2">
-              Accesos de prueba (RF_01):
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemo("ADMIN")}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer"
-              >
-                Usar Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("EMISOR")}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer"
-              >
-                Usar Emisor
-              </button>
-            </div>
-          </div>
         </form>
       </div>
     </div>

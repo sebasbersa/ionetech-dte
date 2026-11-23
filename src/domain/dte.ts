@@ -50,23 +50,33 @@ export interface EmitirDteApiPayload {
   }>;
 }
 
-const IVA_RATE = 19;
+const TAX_RATES: Record<SupportedDteType, number> = {
+  33: 19,
+  34: 0,
+  39: 19,
+};
+
+export function isSupportedDteType(value: number): value is SupportedDteType {
+  return value === 33 || value === 34 || value === 39;
+}
 
 /**
- * Calculadora de totales tributarios SII y constructor de payload JSON para IoneTax API (RF_03).
- * Principio SOLID (O - Open/Closed): Soporta distintos tipos de DTE (33 Afecta, 34 Exenta, 39 Boleta)
- * mediante reglas declarativas sin modificar la lógica base de emisión.
+ * Calculadora de totales tributarios SII y constructor de payload JSON para IoneTax API.
+ * Principio SOLID (O - Open/Closed): Usa tabla declarativa de tasas por tipo de DTE.
  */
 export class DteCalculator {
   static calculateItemAmount(qty: number, price: number): number {
-    if (qty <= 0 || price < 0) {
-      throw new Error("La cantidad debe ser mayor a 0 y el precio no puede ser negativo");
+    if (!Number.isFinite(qty) || !Number.isFinite(price) || qty <= 0 || price < 0) {
+      throw new Error("La cantidad debe ser mayor a 0 y el precio válido");
     }
     return Math.round(qty * price);
   }
 
   static calculateTotals(tipoDte: SupportedDteType, items: DteItemInput[]): DteTotals {
-    if (!items || items.length === 0) {
+    if (!isSupportedDteType(tipoDte)) {
+      throw new Error(`Tipo de DTE no soportado: ${tipoDte}`);
+    }
+    if (!Array.isArray(items) || items.length === 0) {
       throw new Error("El documento debe incluir al menos un ítem de detalle");
     }
 
@@ -75,7 +85,8 @@ export class DteCalculator {
       0
     );
 
-    if (tipoDte === 34) {
+    const tasaIVA = TAX_RATES[tipoDte];
+    if (tasaIVA === 0) {
       return {
         mntNeto: 0,
         mntExe: subtotal,
@@ -85,14 +96,37 @@ export class DteCalculator {
       };
     }
 
-    const iva = Math.round(subtotal * (IVA_RATE / 100));
+    const iva = Math.round(subtotal * (tasaIVA / 100));
     return {
       mntNeto: subtotal,
       mntExe: 0,
-      tasaIVA: IVA_RATE,
+      tasaIVA,
       iva,
       mntTotal: subtotal + iva,
     };
+  }
+
+  /**
+   * Versión segura para previsualización en UI cuando el usuario edita campos numéricos.
+   */
+  static calculateDisplayTotals(tipoDte: SupportedDteType, items: DteItemInput[]): DteTotals {
+    const safeItems = (items || []).map((it) => ({
+      ...it,
+      qtyItem: Number.isFinite(it.qtyItem) && it.qtyItem > 0 ? it.qtyItem : 0,
+      prcItem: Number.isFinite(it.prcItem) && it.prcItem >= 0 ? it.prcItem : 0,
+    }));
+
+    const subtotal = safeItems.reduce(
+      (acc, item) => acc + Math.round(item.qtyItem * item.prcItem),
+      0
+    );
+
+    const tasaIVA = TAX_RATES[tipoDte] ?? 19;
+    if (tasaIVA === 0) {
+      return { mntNeto: 0, mntExe: subtotal, tasaIVA: 0, iva: 0, mntTotal: subtotal };
+    }
+    const iva = Math.round(subtotal * (tasaIVA / 100));
+    return { mntNeto: subtotal, mntExe: 0, tasaIVA, iva, mntTotal: subtotal + iva };
   }
 }
 
@@ -107,9 +141,39 @@ export class DtePayloadBuilder {
     receptor?: DteReceptorInput;
     items: DteItemInput[];
   }): EmitirDteApiPayload {
+    if (!isSupportedDteType(params.tipoDte)) {
+      throw new Error(`Tipo de DTE inválido: ${params.tipoDte}`);
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(params.fechaEmision)) {
+      throw new Error("Fecha de emisión inválida (formato esperado YYYY-MM-DD)");
+    }
+
+    if (!Number.isInteger(params.formaPago) || params.formaPago < 1) {
+      throw new Error("Forma de pago inválida");
+    }
+
     if (params.tipoDte !== 39) {
-      if (!params.receptor || !RutValidator.isValid(params.receptor.rutRecep)) {
-        throw new Error("Para Facturas (33/34) el receptor y su RUT válido son obligatorios");
+      const r = params.receptor;
+      if (!r || !RutValidator.isValid(r.rutRecep)) {
+        throw new Error("Para Facturas (33/34) el RUT del receptor es obligatorio y debe ser válido");
+      }
+      if (!r.rznSocRecep?.trim() || !r.giroRecep?.trim() || !r.dirRecep?.trim() || !r.cmnaRecep?.trim() || !r.ciudadRecep?.trim()) {
+        throw new Error("Complete razón social, giro, dirección, comuna y ciudad del receptor");
+      }
+    }
+
+    if (!Array.isArray(params.items) || params.items.length === 0) {
+      throw new Error("Debe agregar al menos un ítem");
+    }
+
+    for (const item of params.items) {
+      const nombre = item.nmbItem?.trim() || "";
+      if (!nombre) {
+        throw new Error("Todos los ítems deben tener un nombre");
+      }
+      if (nombre.length > 80) {
+        throw new Error("El nombre del ítem no puede superar los 80 caracteres");
       }
     }
 
@@ -135,8 +199,13 @@ export class DtePayloadBuilder {
       isTesting: params.isTesting ?? false,
       receptor: params.receptor
         ? {
-            ...params.receptor,
             rutRecep: RutValidator.normalize(params.receptor.rutRecep),
+            rznSocRecep: params.receptor.rznSocRecep.trim(),
+            giroRecep: params.receptor.giroRecep.trim(),
+            correoRecep: params.receptor.correoRecep?.trim() || undefined,
+            dirRecep: params.receptor.dirRecep.trim(),
+            cmnaRecep: params.receptor.cmnaRecep.trim(),
+            ciudadRecep: params.receptor.ciudadRecep.trim(),
           }
         : undefined,
       totales,

@@ -19,8 +19,6 @@ export interface EmitirDteApiResponse {
 
 /**
  * Contrato de integración con IoneTax API REST v1.2.0.
- * Principio SOLID (D - Dependency Inversion & I - Interface Segregation):
- * Permite intercambiar el cliente HTTP real con un cliente simulado (Mock) sin alterar los casos de uso.
  */
 export interface IIonetaxClient {
   cargarCaf(rutEmpresa: string, cafXml: string): Promise<UploadCafResponse>;
@@ -50,7 +48,8 @@ export class HttpIonetaxClient implements IIonetaxClient {
     return res.json();
   }
 
-  async emitirDte(payload: EmitirDteApiPayload): Promise<EmitirDteApiResponse> {
+  async emitirDte(payload: EmitirDteApiPayload, _folioSugerido: number): Promise<EmitirDteApiResponse> {
+    void _folioSugerido;
     const res = await fetch(`${this.baseUrl}/api/v1/dtes/emitir`, {
       method: "POST",
       headers: {
@@ -69,10 +68,11 @@ export class HttpIonetaxClient implements IIonetaxClient {
 }
 
 export class MockIonetaxClient implements IIonetaxClient {
-  async cargarCaf(rutEmpresa: string): Promise<UploadCafResponse> {
+  async cargarCaf(rutEmpresa: string, _cafXml: string): Promise<UploadCafResponse> {
+    void _cafXml;
     return {
       estado: 1,
-      mensaje: `[MOCK] CAF registrado exitosamente para ${rutEmpresa} en IoneTax API`,
+      mensaje: `CAF registrado para ${rutEmpresa}`,
     };
   }
 
@@ -80,9 +80,9 @@ export class MockIonetaxClient implements IIonetaxClient {
     const randomTrack = Math.floor(1000000000 + Math.random() * 8999999999);
     return {
       estado: 1,
-      mensaje: "[MOCK] DTE emitido, firmado y timbrado exitosamente por IoneTax API",
+      mensaje: "DTE emitido exitosamente",
       dte: {
-        id: `dte_mock_${Date.now()}`,
+        id: `dte_${Date.now()}`,
         tipoDte: payload.tipoDTE,
         folio: folioSugerido,
         estado: "ACEPTADO_SII",

@@ -11,11 +11,12 @@ export default async function EmitirPage() {
 
   const cafs = await prisma.archivoCaf.findMany({
     where: { empresaId: session.empresaId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }],
   });
 
   const cafSummaries = [33, 34, 39].map((tipo) => {
-    const match = cafs.find((c) => c.tipoDte === tipo);
+    const active = cafs.find((c) => c.tipoDte === tipo && c.estado === "ACTIVO");
+    const match = active ?? cafs.find((c) => c.tipoDte === tipo);
     if (!match) {
       return { tipoDte: tipo, vigente: false, foliosDisponibles: 0 };
     }

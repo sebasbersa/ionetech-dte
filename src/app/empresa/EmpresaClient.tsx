@@ -45,10 +45,10 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
         setStatus({ type: "err", msg: data.error || "Error al guardar" });
       } else {
         setForm((prev) => ({ ...prev, rut: data.empresa.rut }));
-        setStatus({ type: "ok", msg: "Datos tributarios actualizados en PostgreSQL." });
+        setStatus({ type: "ok", msg: "Datos guardados correctamente." });
       }
     } catch {
-      setStatus({ type: "err", msg: "Error de red al guardar los datos" });
+      setStatus({ type: "err", msg: "No se pudo conectar con el servidor" });
     } finally {
       setSaving(false);
     }
@@ -59,10 +59,10 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
       <div>
         <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
           <Building2 className="w-6 h-6 text-[#102B42]" />
-          Datos Tributarios de la Empresa (RF_02)
+          Datos de la Empresa
         </h2>
         <p className="text-sm text-slate-600 mt-1">
-          Configure el emisor oficial que se enviará en cada solicitud JSON hacia la API de IoneTax.
+          Información tributaria del emisor utilizada en los documentos emitidos.
         </p>
       </div>
 
@@ -90,7 +90,7 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              RUT Empresa (Módulo 11) *
+              RUT Empresa *
             </label>
             <input
               type="text"
@@ -105,7 +105,7 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
             />
             {!rutIsValid && (
               <p className="text-[11px] text-red-600 mt-1">
-                RUT inválido (verifique dígito verificador)
+                RUT inválido (revise el dígito verificador)
               </p>
             )}
           </div>
@@ -150,7 +150,7 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-1">
+          <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Dirección *</label>
             <input
               type="text"
@@ -188,7 +188,7 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
             disabled={saving || !rutIsValid}
             className="px-5 py-2.5 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {saving ? "Guardando..." : "Guardar Datos Tributarios"}
+            {saving ? "Guardando..." : "Guardar cambios"}
           </button>
         </div>
       </form>

@@ -59,6 +59,20 @@ describe("CafXmlParser & CafPolicy (Control de CAF - RF_07 / RF_08)", () => {
     expect(status.porcentajeDisponible).toBe(6);
   });
 
+  it("activa alerta de stock bajo incluso con 9.5% disponible sin perderse por redondeo", () => {
+    const status = CafPolicy.evaluate(
+      {
+        folioDesde: 1,
+        folioHasta: 1000,
+        folioActual: 906,
+        fechaVencimiento: new Date("2027-03-01T00:00:00.000Z"),
+      },
+      new Date("2026-11-23T00:00:00.000Z")
+    );
+    expect(status.foliosDisponibles).toBe(95);
+    expect(status.alertaBajoStock).toBe(true);
+  });
+
   it("bloquea emisión cuando se agotaron todos los folios del rango", () => {
     const status = CafPolicy.evaluate(
       {

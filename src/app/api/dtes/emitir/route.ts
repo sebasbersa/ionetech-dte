@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { CafPolicy } from "@/domain/caf";
-import { DtePayloadBuilder, type SupportedDteType } from "@/domain/dte";
+import { DtePayloadBuilder, isSupportedDteType } from "@/domain/dte";
 import { getIonetaxClient } from "@/services/ionetax-client";
 
 export async function POST(req: Request) {
@@ -11,9 +11,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
+  let body: Record<string, unknown>;
   try {
-    const body = await req.json();
-    const tipoDte = Number(body.tipoDte) as SupportedDteType;
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Cuerpo JSON inválido" }, { status: 400 });
+  }
+
+  try {
+    const rawTipo = Number(body.tipoDte);
+    if (!isSupportedDteType(rawTipo)) {
+      return NextResponse.json(
+        { error: "Tipo de documento no soportado (use 33, 34 o 39)" },
+        { status: 400 }
+      );
+    }
+    const tipoDte = rawTipo;
     const isTesting = Boolean(body.isTesting);
 
     const empresa = await prisma.empresa.findUnique({
@@ -23,55 +36,70 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Empresa emisora no encontrada" }, { status: 404 });
     }
 
-    // Buscar CAF activo para este tipo de DTE
-    const caf = await prisma.archivoCaf.findFirst({
-      where: {
-        empresaId: empresa.id,
-        tipoDte,
-      },
-      orderBy: { createdAt: "desc" },
+    const todayLocal = new Date().toLocaleDateString("en-CA", {
+      timeZone: "America/Santiago",
     });
-
-    if (!isTesting) {
-      if (!caf) {
-        return NextResponse.json(
-          { error: `No existe un archivo CAF cargado para el DTE Tipo ${tipoDte}.` },
-          { status: 400 }
-        );
-      }
-
-      const health = CafPolicy.evaluate({
-        folioDesde: caf.folioDesde,
-        folioHasta: caf.folioHasta,
-        folioActual: caf.folioActual,
-        fechaVencimiento: caf.fechaVencimiento,
-      });
-
-      if (!health.vigente) {
-        return NextResponse.json(
-          { error: health.motivoBloqueo || "El CAF no se encuentra vigente para emitir." },
-          { status: 400 }
-        );
-      }
-    }
 
     const payload = DtePayloadBuilder.build({
       rutEmisor: empresa.rut,
       tipoDte,
-      fechaEmision: body.fechaEmision || new Date().toISOString().slice(0, 10),
-      formaPago: Number(body.formaPago || 1),
-      glosaPago: body.glosaPago,
+      fechaEmision: String(body.fechaEmision || todayLocal),
+      formaPago: Number(body.formaPago ?? 1),
+      glosaPago: body.glosaPago ? String(body.glosaPago) : undefined,
       isTesting,
-      receptor: body.receptor,
-      items: body.items,
+      receptor: body.receptor as Parameters<typeof DtePayloadBuilder.build>[0]["receptor"],
+      items: body.items as Parameters<typeof DtePayloadBuilder.build>[0]["items"],
     });
 
-    const folioSugerido = isTesting ? 900001 : (caf?.folioActual ?? 1);
     const apiClient = getIonetaxClient();
-    const apiResponse = await apiClient.emitirDte(payload, folioSugerido);
 
-    // Guardar en PostgreSQL dentro de transacción atómica (RNF_06)
+    // Transacción con bloqueo de fila CAF (SELECT ... FOR UPDATE) para evitar colisión de folios
     const documento = await prisma.$transaction(async (tx) => {
+      let lockedCafId: string | null = null;
+      let folioAsignado = 900001 + (Date.now() % 90000);
+
+      if (!isTesting) {
+        const rows = await tx.$queryRaw<
+          Array<{
+            id: string;
+            folio_desde: number;
+            folio_hasta: number;
+            folio_actual: number;
+            fecha_vencimiento: Date;
+          }>
+        >`
+          SELECT id, folio_desde, folio_hasta, folio_actual, fecha_vencimiento
+          FROM archivos_caf
+          WHERE empresa_id = ${empresa.id}
+            AND tipo_dte = ${tipoDte}
+            AND estado = 'ACTIVO'
+          ORDER BY created_at DESC
+          LIMIT 1
+          FOR UPDATE
+        `;
+
+        const caf = rows[0];
+        if (!caf) {
+          throw new Error(`No hay un archivo CAF activo para el documento tipo ${tipoDte}.`);
+        }
+
+        const health = CafPolicy.evaluate({
+          folioDesde: caf.folio_desde,
+          folioHasta: caf.folio_hasta,
+          folioActual: caf.folio_actual,
+          fechaVencimiento: new Date(caf.fecha_vencimiento),
+        });
+
+        if (!health.vigente) {
+          throw new Error(health.motivoBloqueo || "El CAF no se encuentra vigente para emitir.");
+        }
+
+        lockedCafId = caf.id;
+        folioAsignado = caf.folio_actual;
+      }
+
+      const apiResponse = await apiClient.emitirDte(payload, folioAsignado);
+
       let clienteId: string | null = null;
       if (payload.receptor) {
         const cli = await tx.clienteReceptor.upsert({
@@ -108,7 +136,7 @@ export async function POST(req: Request) {
           empresaId: empresa.id,
           usuarioId: session.userId,
           clienteId,
-          cafId: !isTesting && caf ? caf.id : null,
+          cafId: lockedCafId,
           tipoDte,
           folio: apiResponse.dte.folio,
           fechaEmision: new Date(`${payload.fchEmis}T00:00:00.000Z`),
@@ -141,15 +169,14 @@ export async function POST(req: Request) {
         },
       });
 
-      if (!isTesting && caf) {
-        const nextFolio = caf.folioActual + 1;
-        await tx.archivoCaf.update({
-          where: { id: caf.id },
-          data: {
-            folioActual: nextFolio,
-            estado: nextFolio > caf.folioHasta ? "AGOTADO" : "ACTIVO",
-          },
-        });
+      if (lockedCafId) {
+        const nextFolio = folioAsignado + 1;
+        await tx.$executeRaw`
+          UPDATE archivos_caf
+          SET folio_actual = ${nextFolio},
+              estado = CASE WHEN ${nextFolio} > folio_hasta THEN 'AGOTADO'::"EstadoCaf" ELSE 'ACTIVO'::"EstadoCaf" END
+          WHERE id = ${lockedCafId}
+        `;
       }
 
       return dte;
@@ -158,11 +185,17 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       documento,
-      payloadEnviado: payload,
-      apiResponse,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error al emitir DTE";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const isClientError =
+      message.includes("CAF") ||
+      message.includes("RUT") ||
+      message.includes("obligatorio") ||
+      message.includes("ítem") ||
+      message.includes("inválid") ||
+      message.includes("Fecha") ||
+      message.includes("Complete");
+    return NextResponse.json({ error: message }, { status: isClientError ? 400 : 500 });
   }
 }

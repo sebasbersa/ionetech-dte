@@ -20,8 +20,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const isApi = pathname.startsWith("/api/");
   const token = request.cookies.get(COOKIE_NAME)?.value;
   if (!token) {
+    if (isApi) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
@@ -30,12 +34,22 @@ export async function middleware(request: NextRequest) {
     const rol = payload.rol as UserRole;
 
     if (!RoleGuard.canAccess(rol, pathname)) {
+      if (isApi) {
+        return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
+      }
       return NextResponse.redirect(new URL("/?denied=1", request.url));
     }
 
     return NextResponse.next();
   } catch {
-    return NextResponse.redirect(new URL("/login", request.url));
+    if (isApi) {
+      const res = NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
+      res.cookies.delete(COOKIE_NAME);
+      return res;
+    }
+    const res = NextResponse.redirect(new URL("/login", request.url));
+    res.cookies.delete(COOKIE_NAME);
+    return res;
   }
 }
 
