@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ionetech_dev_password
       POSTGRES_DB: ionetech_dte
     ports:
-      - "5433:5432"
+      - "5439:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
 
