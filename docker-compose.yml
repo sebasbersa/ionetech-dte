@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ionetech_dte_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ionetech
+      POSTGRES_PASSWORD: ionetech_dev_password
+      POSTGRES_DB: ionetech_dte
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+volumes:
+  pg_data:

@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuario {
+  ADMIN
+  EMISOR
+}
+
+enum EstadoCaf {
+  ACTIVO
+  AGOTADO
+  VENCIDO
+}
+
+model Empresa {
+  id          String   @id @default(uuid())
+  rut         String   @unique @db.VarChar(12)
+  razonSocial String   @map("razon_social") @db.VarChar(150)
+  giro        String   @db.VarChar(150)
+  direccion   String   @db.VarChar(150)
+  comuna      String   @db.VarChar(80)
+  ciudad      String   @db.VarChar(80)
+  acteco      String?  @db.VarChar(10)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  usuarios     Usuario[]
+  cafs         ArchivoCaf[]
+  certificados CertificadoDigital[]
+  clientes     ClienteReceptor[]
+  documentos   DocumentoTributario[]
+
+  @@map("empresas")
+}
+
+model Usuario {
+  id           String     @id @default(uuid())
+  empresaId    String     @map("empresa_id")
+  nombre       String     @db.VarChar(100)
+  email        String     @unique @db.VarChar(120)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  rol          RolUsuario @default(EMISOR)
+  activo       Boolean    @default(true)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  empresa    Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  documentos DocumentoTributario[]
+
+  @@index([empresaId])
+  @@map("usuarios")
+}
+
+model ArchivoCaf {
+  id                String    @id @default(uuid())
+  empresaId         String    @map("empresa_id")
+  tipoDte           Int       @map("tipo_dte")
+  folioDesde        Int       @map("folio_desde")
+  folioHasta        Int       @map("folio_hasta")
+  folioActual       Int       @map("folio_actual")
+  fechaAutorizacion DateTime  @map("fecha_autorizacion") @db.Date
+  fechaVencimiento  DateTime  @map("fecha_vencimiento") @db.Date
+  xmlContenido      String    @map("xml_contenido") @db.Text
+  estado            EstadoCaf @default(ACTIVO)
+  sincronizadoApi   Boolean   @default(false) @map("sincronizado_api")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  empresa    Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  documentos DocumentoTributario[]
+
+  @@index([empresaId, tipoDte, estado])
+  @@map("archivos_caf")
+}
+
+model CertificadoDigital {
+  id               String   @id @default(uuid())
+  empresaId        String   @map("empresa_id")
+  nombreArchivo    String   @map("nombre_archivo") @db.VarChar(150)
+  rutTitular       String   @map("rut_titular") @db.VarChar(12)
+  fechaEmision     DateTime @map("fecha_emision") @db.Date
+  fechaVencimiento DateTime @map("fecha_vencimiento") @db.Date
+  activo           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, activo])
+  @@map("certificados_digitales")
+}
+
+model ClienteReceptor {
+  id          String   @id @default(uuid())
+  empresaId   String   @map("empresa_id")
+  rut         String   @db.VarChar(12)
+  razonSocial String   @map("razon_social") @db.VarChar(150)
+  giro        String   @db.VarChar(150)
+  direccion   String   @db.VarChar(150)
+  comuna      String   @db.VarChar(80)
+  ciudad      String   @db.VarChar(80)
+  correo      String?  @db.VarChar(120)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  empresa    Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  documentos DocumentoTributario[]
+
+  @@unique([empresaId, rut])
+  @@map("clientes_receptores")
+}
+
+model DocumentoTributario {
+  id           String   @id @default(uuid())
+  empresaId    String   @map("empresa_id")
+  usuarioId    String   @map("usuario_id")
+  clienteId    String?  @map("cliente_id")
+  cafId        String?  @map("caf_id")
+  tipoDte      Int      @map("tipo_dte")
+  folio        Int
+  fechaEmision DateTime @map("fecha_emision") @db.Date
+  formaPago    Int      @default(1) @map("forma_pago")
+  glosaPago    String?  @map("glosa_pago") @db.VarChar(100)
+  mntNeto      Int      @map("mnt_neto")
+  mntExe       Int      @default(0) @map("mnt_exe")
+  tasaIva      Int      @default(19) @map("tasa_iva")
+  iva          Int
+  mntTotal     Int      @map("mnt_total")
+  estadoSii    String   @default("EMITIDO") @map("estado_sii") @db.VarChar(30)
+  trackId      String?  @map("track_id") @db.VarChar(60)
+  apiDteId     String?  @map("api_dte_id") @db.VarChar(80)
+  esPrueba     Boolean  @default(false) @map("es_prueba")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario  Usuario            @relation(fields: [usuarioId], references: [id])
+  cliente  ClienteReceptor?   @relation(fields: [clienteId], references: [id])
+  caf      ArchivoCaf?        @relation(fields: [cafId], references: [id])
+  detalles DetalleDocumento[]
+
+  @@index([empresaId, fechaEmision])
+  @@index([empresaId, tipoDte, folio])
+  @@map("documentos_tributarios")
+}
+
+model DetalleDocumento {
+  id          String  @id @default(uuid())
+  documentoId String  @map("documento_id")
+  nroLinDet   Int     @map("nro_lin_det")
+  vlrCodigo   String? @map("vlr_codigo") @db.VarChar(35)
+  nmbItem     String  @map("nmb_item") @db.VarChar(80)
+  dscItem     String? @map("dsc_item") @db.Text
+  qtyItem     Decimal @map("qty_item") @db.Decimal(12, 4)
+  unmdItem    String  @default("UN") @map("unmd_item") @db.VarChar(10)
+  prcItem     Decimal @map("prc_item") @db.Decimal(14, 4)
+  montoItem   Int     @map("monto_item")
+
+  documento DocumentoTributario @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@index([documentoId])
+  @@map("detalles_documento")
+}
