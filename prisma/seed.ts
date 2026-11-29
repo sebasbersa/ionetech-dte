@@ -5,10 +5,10 @@ const prisma = new PrismaClient();
 
 async function main() {
   const empresa = await prisma.empresa.upsert({
-    where: { rut: "77262356-9" },
+    where: { rut: "11111111-1" },
     update: {},
     create: {
-      rut: "77262356-9",
+      rut: "11111111-1",
       razonSocial: "IONETECH SPA",
       giro: "DESARROLLO DE SOFTWARE Y SERVICIOS INFORMATICOS",
       direccion: "Av. Providencia 1234, Of. 502",
@@ -83,7 +83,7 @@ async function main() {
         fechaAutorizacion: hoy,
         fechaVencimiento: enCincoMeses,
         xmlContenido:
-          "<AUTORIZACION><CAF version=\"1.0\"><DA><RE>77262356-9</RE><TD>33</TD><RNG><D>100</D><H>200</H></RNG><FA>2026-10-20</FA></DA></CAF></AUTORIZACION>",
+          "<AUTORIZACION><CAF version=\"1.0\"><DA><RE>11111111-1</RE><TD>33</TD><RNG><D>100</D><H>200</H></RNG><FA>2026-10-20</FA></DA></CAF></AUTORIZACION>",
         estado: "ACTIVO",
         sincronizadoApi: true,
       },
@@ -105,7 +105,7 @@ async function main() {
         fechaAutorizacion: authVieja,
         fechaVencimiento: vencidoHace,
         xmlContenido:
-          "<AUTORIZACION><CAF version=\"1.0\"><DA><RE>77262356-9</RE><TD>39</TD><RNG><D>1</D><H>500</H></RNG><FA>2026-05-01</FA></DA></CAF></AUTORIZACION>",
+          "<AUTORIZACION><CAF version=\"1.0\"><DA><RE>11111111-1</RE><TD>39</TD><RNG><D>1</D><H>500</H></RNG><FA>2026-05-01</FA></DA></CAF></AUTORIZACION>",
         estado: "VENCIDO",
         sincronizadoApi: true,
       },

@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     });
 
     const payload = DtePayloadBuilder.build({
-      rutEmisor: empresa.rut,
+      rutEmisor: isTesting ? "11111111-1" : empresa.rut,
       tipoDte,
       fechaEmision: String(body.fechaEmision || todayLocal),
       formaPago: Number(body.formaPago ?? 1),
