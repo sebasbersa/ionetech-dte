@@ -25,7 +25,7 @@ describe("DteCalculator & DtePayloadBuilder (Emisión JSON - RF_03)", () => {
 
   it("construye el payload JSON exacto requerido por POST /api/v1/dtes/emitir", () => {
     const payload = DtePayloadBuilder.build({
-      rutEmisor: "77.262.356-9",
+      rutEmisor: "11.111.111-1",
       tipoDte: 33,
       fechaEmision: "2026-11-23",
       formaPago: 1,
@@ -40,7 +40,7 @@ describe("DteCalculator & DtePayloadBuilder (Emisión JSON - RF_03)", () => {
       items: [{ vlrCodigo: "RES-01", nmbItem: "RESMA", qtyItem: 2, prcItem: 5000 }],
     });
 
-    expect(payload.rutEmisor).toBe("77262356-9");
+    expect(payload.rutEmisor).toBe("11111111-1");
     expect(payload.receptor?.rutRecep).toBe("76192083-9");
     expect(payload.totales.mntTotal).toBe(11900);
     expect(payload.detalles[0].nroLinDet).toBe(1);

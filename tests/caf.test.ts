@@ -5,7 +5,7 @@ const VALID_CAF_XML = `
 <AUTORIZACION>
   <CAF version="1.0">
     <DA>
-      <RE>77262356-9</RE>
+      <RE>11111111-1</RE>
       <RS>IONETECH SPA</RS>
       <TD>33</TD>
       <RNG><D>100</D><H>200</H></RNG>
@@ -17,7 +17,7 @@ const VALID_CAF_XML = `
 describe("CafXmlParser & CafPolicy (Control de CAF - RF_07 / RF_08)", () => {
   it("parsea correctamente un archivo CAF XML oficial del SII", () => {
     const parsed = CafXmlParser.parse(VALID_CAF_XML);
-    expect(parsed.rutEmisor).toBe("77262356-9");
+    expect(parsed.rutEmisor).toBe("11111111-1");
     expect(parsed.tipoDte).toBe(33);
     expect(parsed.folioDesde).toBe(100);
     expect(parsed.folioHasta).toBe(200);

@@ -5,15 +5,15 @@ import { DtePayloadBuilder } from "@/domain/dte";
 describe("IonetaxClient (Integración IoneTax API v1.2.0)", () => {
   it("cargarCaf en modo Mock retorna estado 1 y mensaje de confirmación", async () => {
     const client = new MockIonetaxClient();
-    const res = await client.cargarCaf("77262356-9", "<AUTORIZACION />");
+    const res = await client.cargarCaf("11111111-1", "<AUTORIZACION />");
     expect(res.estado).toBe(1);
-    expect(res.mensaje).toContain("77262356-9");
+    expect(res.mensaje).toContain("11111111-1");
   });
 
   it("emitirDte en modo Mock retorna Track ID y estado ACEPTADO_SII", async () => {
     const client = getIonetaxClient();
     const payload = DtePayloadBuilder.build({
-      rutEmisor: "77262356-9",
+      rutEmisor: "11111111-1",
       tipoDte: 39,
       fechaEmision: "2026-11-23",
       formaPago: 1,

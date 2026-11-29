@@ -8,6 +8,7 @@ describe("RutValidator (Módulo 11 - RF_02)", () => {
   });
 
   it("valida correctamente RUTs chilenos válidos (incluyendo dígito K y 0)", () => {
+    expect(RutValidator.isValid("11111111-1")).toBe(true);
     expect(RutValidator.isValid("77262356-9")).toBe(true);
     expect(RutValidator.isValid("76.192.083-9")).toBe(true);
     expect(RutValidator.isValid("19033897-5")).toBe(true);
