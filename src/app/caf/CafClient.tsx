@@ -27,6 +27,8 @@ interface CafItem {
 export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
   const [cafs, setCafs] = useState<CafItem[]>(initialCafs);
   const [xmlContenido, setXmlContenido] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [showManualXml, setShowManualXml] = useState(false);
   const [status, setStatus] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -34,6 +36,7 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
+    setFileName(file.name);
     setXmlContenido(text);
   }
 
@@ -65,6 +68,8 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
           msg: "Archivo CAF validado y cargado correctamente.",
         });
         setXmlContenido("");
+        setFileName("");
+        setShowManualXml(false);
         await refreshCafs();
       }
     } catch {
@@ -76,15 +81,10 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <FileKey2 className="w-6 h-6 text-[#102B42]" />
-          Folios CAF
-        </h2>
-        <p className="text-sm text-slate-600 mt-1">
-          Cargue los archivos XML autorizados por el SII para habilitar la emisión de documentos.
-        </p>
-      </div>
+      <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+        <FileKey2 className="w-6 h-6 text-[#102B42]" />
+        Folios CAF
+      </h2>
 
       <form
         onSubmit={handleUpload}
@@ -111,21 +111,38 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
           </div>
         )}
 
-        <input
-          type="file"
-          accept=".xml"
-          onChange={handleFileChange}
-          className="block w-full text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200"
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <input
+            type="file"
+            accept=".xml"
+            onChange={handleFileChange}
+            className="text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+          />
+          <button
+            type="button"
+            onClick={() => setShowManualXml((v) => !v)}
+            className="text-xs font-medium text-slate-500 hover:text-slate-800 underline cursor-pointer"
+          >
+            {showManualXml ? "Ocultar XML manual" : "Pegar XML manualmente"}
+          </button>
+        </div>
 
-        <textarea
-          rows={4}
-          required
-          value={xmlContenido}
-          onChange={(e) => setXmlContenido(e.target.value)}
-          placeholder="Contenido XML del CAF (<AUTORIZACION><CAF>...</CAF></AUTORIZACION>)"
-          className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102B42]"
-        />
+        {fileName && !showManualXml && (
+          <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            Archivo seleccionado: <strong className="text-slate-900">{fileName}</strong>
+          </p>
+        )}
+
+        {showManualXml && (
+          <textarea
+            rows={4}
+            required
+            value={xmlContenido}
+            onChange={(e) => setXmlContenido(e.target.value)}
+            placeholder="Contenido XML del CAF (<AUTORIZACION><CAF>...</CAF></AUTORIZACION>)"
+            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102B42]"
+          />
+        )}
 
         <div className="flex justify-end">
           <button
@@ -161,10 +178,10 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
                   <td className="px-5 py-3 font-semibold text-slate-900 whitespace-nowrap">
                     DTE {c.tipoDte}
                   </td>
-                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap">
+                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap tabular-nums">
                     {c.folioDesde} - {c.folioHasta}
                   </td>
-                  <td className="px-5 py-3 font-mono text-slate-800 whitespace-nowrap">
+                  <td className="px-5 py-3 font-mono text-slate-800 whitespace-nowrap tabular-nums">
                     #{c.folioActual}
                   </td>
                   <td className="px-5 py-3 whitespace-nowrap">
@@ -172,36 +189,40 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
                       <div className="w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
                         <div
                           className={`h-full ${
-                            c.health.vencidoPorFecha
+                            c.health.vencidoPorFecha || c.health.agotado
                               ? "bg-red-500"
                               : c.health.alertaBajoStock
                               ? "bg-amber-500"
-                              : "bg-emerald-500"
+                              : "bg-slate-500"
                           }`}
                           style={{ width: `${c.health.porcentajeDisponible}%` }}
                         />
                       </div>
-                      <span className="text-xs text-slate-700">
+                      <span className="text-xs text-slate-700 tabular-nums">
                         {c.health.foliosDisponibles} ({c.health.porcentajeDisponible}%)
                       </span>
                     </div>
                   </td>
-                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap">
+                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap tabular-nums">
                     {String(c.fechaVencimiento).slice(0, 10)}
                   </td>
                   <td className="px-5 py-3 whitespace-nowrap">
                     <span
-                      className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
-                        c.health.vigente
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-red-100 text-red-800"
+                      className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                        !c.health.vigente
+                          ? "bg-red-100 text-red-800"
+                          : c.health.alertaBajoStock
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {c.health.vigente
-                        ? "Activo"
-                        : c.health.vencidoPorFecha
-                        ? "Vencido"
-                        : "Agotado"}
+                      {!c.health.vigente
+                        ? c.health.vencidoPorFecha
+                          ? "Vencido"
+                          : "Agotado"
+                        : c.health.alertaBajoStock
+                        ? "Bajo stock"
+                        : "Activo"}
                     </span>
                   </td>
                 </tr>

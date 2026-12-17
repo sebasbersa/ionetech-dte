@@ -124,18 +124,13 @@ export function HistorialClient({
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <FileText className="w-6 h-6 text-[#102B42]" />
-            Historial de DTEs
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
-            Consulte documentos emitidos, descargue XML, imprima representación PDF o genere NC/ND.
-          </p>
-        </div>
+        <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+          <FileText className="w-6 h-6 text-[#102B42]" />
+          Historial de DTEs
+        </h2>
         <Link
           href="/emitir"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors"
         >
           <FilePlus2 className="w-4 h-4" />
           Emitir DTE
@@ -267,23 +262,29 @@ export function HistorialClient({
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 font-mono font-semibold">#{d.folio}</td>
-                  <td className="py-3 px-4 text-slate-600">{d.fechaEmision}</td>
+                  <td className="py-3 px-4 font-mono font-semibold tabular-nums">#{d.folio}</td>
+                  <td className="py-3 px-4 text-slate-600 tabular-nums">{d.fechaEmision}</td>
                   <td className="py-3 px-4">
                     <p className="font-medium text-slate-800">
                       {d.cliente?.razonSocial || "Consumidor Final"}
                     </p>
                     {d.cliente && (
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 tabular-nums">
                         {RutValidator.formatDisplay(d.cliente.rut)}
                       </p>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-right font-semibold text-slate-900">
+                  <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">
                     ${d.mntTotal.toLocaleString("es-CL")}
                   </td>
                   <td className="py-3 px-4">
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span
+                      className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        d.estadoSii === "RECHAZADO"
+                          ? "bg-red-50 text-red-700 border-red-200"
+                          : "bg-slate-100 text-slate-700 border-slate-200"
+                      }`}
+                    >
                       {d.estadoSii}
                     </span>
                   </td>
@@ -291,33 +292,34 @@ export function HistorialClient({
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         type="button"
-                        title="Ver / Imprimir PDF"
                         onClick={() => setPreviewDoc(d)}
-                        className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye className="w-3 h-3" />
+                        Ver
                       </button>
                       <a
                         href={`/api/dtes/${d.id}/xml`}
-                        title="Descargar XML"
-                        className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-3 h-3" />
+                        XML
                       </a>
                       <Link
                         href={`/emitir?duplicar=${d.id}`}
-                        title="Duplicar documento (RF_04)"
-                        className="p-1.5 rounded-md border border-slate-200 text-sky-700 hover:bg-sky-50"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-[#102B42] hover:bg-slate-100"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-3 h-3" />
+                        Duplicar
                       </Link>
                       {(d.tipoDte === 33 || d.tipoDte === 34) && (
                         <Link
                           href={`/emitir?referenciar=${d.id}&tipo=61`}
-                          title="Emitir Nota de Crédito (RF_05)"
-                          className="p-1.5 rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50"
+                          title="Emitir Nota de Crédito"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300"
                         >
-                          <FileMinus2 className="w-3.5 h-3.5" />
+                          <FileMinus2 className="w-3 h-3" />
+                          NC
                         </Link>
                       )}
                     </div>

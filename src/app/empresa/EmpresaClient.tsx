@@ -56,15 +56,10 @@ export function EmpresaClient({ initialEmpresa }: { initialEmpresa: EmpresaData 
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <Building2 className="w-6 h-6 text-[#102B42]" />
-          Datos de la Empresa
-        </h2>
-        <p className="text-sm text-slate-600 mt-1">
-          Información tributaria del emisor utilizada en los documentos emitidos.
-        </p>
-      </div>
+      <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+        <Building2 className="w-6 h-6 text-[#102B42]" />
+        Datos de la Empresa
+      </h2>
 
       <form
         onSubmit={handleSubmit}

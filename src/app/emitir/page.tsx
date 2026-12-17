@@ -17,7 +17,7 @@ export default async function EmitirPage({
 
   const params = await searchParams;
 
-  const [cafs, recentDtes] = await Promise.all([
+  const [cafs, recentDtes, clientes] = await Promise.all([
     prisma.archivoCaf.findMany({
       where: { empresaId: session.empresaId },
       orderBy: [{ createdAt: "desc" }],
@@ -27,6 +27,11 @@ export default async function EmitirPage({
       include: { cliente: true, detalles: { orderBy: { nroLinDet: "asc" } } },
       orderBy: [{ createdAt: "desc" }],
       take: 25,
+    }),
+    prisma.clienteReceptor.findMany({
+      where: { empresaId: session.empresaId },
+      orderBy: { razonSocial: "asc" },
+      take: 50,
     }),
   ]);
 
@@ -103,6 +108,35 @@ export default async function EmitirPage({
     fechaEmision: d.fechaEmision.toISOString().slice(0, 10),
     razonSocial: d.cliente?.razonSocial ?? "Consumidor Final",
     mntTotal: d.mntTotal,
+    cliente: d.cliente
+      ? {
+          rut: d.cliente.rut,
+          razonSocial: d.cliente.razonSocial,
+          giro: d.cliente.giro,
+          correo: d.cliente.correo ?? "",
+          direccion: d.cliente.direccion,
+          comuna: d.cliente.comuna,
+          ciudad: d.cliente.ciudad,
+        }
+      : null,
+    detalles: d.detalles.map((det) => ({
+      vlrCodigo: det.vlrCodigo ?? "",
+      nmbItem: det.nmbItem,
+      qtyItem: Number(det.qtyItem),
+      unmdItem: det.unmdItem,
+      prcItem: Number(det.prcItem),
+    })),
+  }));
+
+  const frequentClients = clientes.map((c) => ({
+    id: c.id,
+    rut: c.rut,
+    razonSocial: c.razonSocial,
+    giro: c.giro,
+    correo: c.correo ?? "",
+    direccion: c.direccion,
+    comuna: c.comuna,
+    ciudad: c.ciudad,
   }));
 
   return (
@@ -112,6 +146,7 @@ export default async function EmitirPage({
         initialPrefill={initialPrefill}
         prefillNotice={prefillNotice}
         referenceOptions={referenceOptions}
+        frequentClients={frequentClients}
       />
     </AppShell>
   );

@@ -28,6 +28,17 @@ interface CafSummary {
   motivoBloqueo?: string;
 }
 
+interface FrequentClient {
+  id: string;
+  rut: string;
+  razonSocial: string;
+  giro: string;
+  correo: string;
+  direccion: string;
+  comuna: string;
+  ciudad: string;
+}
+
 interface ReferenceOption {
   id: string;
   tipoDte: number;
@@ -35,6 +46,14 @@ interface ReferenceOption {
   fechaEmision: string;
   razonSocial: string;
   mntTotal: number;
+  cliente: Omit<FrequentClient, "id"> | null;
+  detalles: Array<{
+    vlrCodigo: string;
+    nmbItem: string;
+    qtyItem: number;
+    unmdItem: string;
+    prcItem: number;
+  }>;
 }
 
 interface ItemRow {
@@ -54,11 +73,13 @@ export function EmitirClient({
   initialPrefill = null,
   prefillNotice = null,
   referenceOptions = [],
+  frequentClients = [],
 }: {
   cafSummaries: CafSummary[];
   initialPrefill?: EmissionPrefill | null;
   prefillNotice?: string | null;
   referenceOptions?: ReferenceOption[];
+  frequentClients?: FrequentClient[];
 }) {
   const router = useRouter();
   const [tipoDte, setTipoDte] = useState<SupportedDteType>(
@@ -125,9 +146,9 @@ export function EmitirClient({
   const totals = DteCalculator.calculateDisplayTotals(tipoDte, items, {
     esExento: needsRef ? esExento : undefined,
   });
-  const rutValid =
-    tipoDte === 39 ||
-    (receptor.rutRecep.trim() !== "" && RutValidator.isValid(receptor.rutRecep));
+  const rutEmpty = receptor.rutRecep.trim() === "";
+  const rutValid = tipoDte === 39 || (!rutEmpty && RutValidator.isValid(receptor.rutRecep));
+  const showRutInvalidError = tipoDte !== 39 && !rutEmpty && !RutValidator.isValid(receptor.rutRecep);
 
   function updateItem(idx: number, patch: Partial<ItemRow>) {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
@@ -144,6 +165,20 @@ export function EmitirClient({
     setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
   }
 
+  function handleSelectFrequentClient(clientId: string) {
+    const c = frequentClients.find((item) => item.id === clientId);
+    if (!c) return;
+    setReceptor({
+      rutRecep: RutValidator.formatDisplay(c.rut),
+      rznSocRecep: c.razonSocial,
+      giroRecep: c.giro,
+      correoRecep: c.correo,
+      dirRecep: c.direccion,
+      cmnaRecep: c.comuna,
+      ciudadRecep: c.ciudad,
+    });
+  }
+
   function handleSelectReferenceDoc(docId: string) {
     const found = referenceOptions.find((o) => o.id === docId);
     if (!found) return;
@@ -153,13 +188,26 @@ export function EmitirClient({
       folioRef: found.folio,
       fchRef: found.fechaEmision,
       razonRef:
-        prev.razonRef ||
-        (tipoDte === 61
+        tipoDte === 61
           ? `Anula DTE ${found.tipoDte} folio ${found.folio}`
-          : `Ajuste DTE ${found.tipoDte} folio ${found.folio}`),
+          : `Ajuste DTE ${found.tipoDte} folio ${found.folio}`,
     }));
     if (found.tipoDte === 34) {
       setEsExento(true);
+    }
+    if (found.cliente) {
+      setReceptor({
+        rutRecep: RutValidator.formatDisplay(found.cliente.rut),
+        rznSocRecep: found.cliente.razonSocial,
+        giroRecep: found.cliente.giro,
+        correoRecep: found.cliente.correo,
+        dirRecep: found.cliente.direccion,
+        cmnaRecep: found.cliente.comuna,
+        ciudadRecep: found.cliente.ciudad,
+      });
+    }
+    if (found.detalles.length > 0) {
+      setItems(found.detalles);
     }
   }
 
@@ -204,19 +252,14 @@ export function EmitirClient({
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <FilePlus2 className="w-6 h-6 text-[#102B42]" />
-            Emitir DTE
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
-            Complete los datos del documento para emitirlo ante el SII vía IoneTax API.
-          </p>
-        </div>
+        <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+          <FilePlus2 className="w-6 h-6 text-[#102B42]" />
+          Emitir DTE
+        </h2>
 
-        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+        <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
           <input
             type="checkbox"
             checked={isTesting}
@@ -235,15 +278,23 @@ export function EmitirClient({
       )}
 
       {cafBlocked && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
-          <div className="text-sm">
-            <p className="font-bold">Emisión bloqueada para DTE Tipo {tipoDte}</p>
-            <p className="text-xs mt-0.5">
-              {currentCaf?.motivoBloqueo ||
-                `No hay un archivo CAF vigente para el tipo DTE ${tipoDte}. Cargue un CAF vigente o active "Emitir como prueba".`}
-            </p>
+        <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3 text-sm">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+            <div>
+              <p className="font-bold">Emisión bloqueada para DTE Tipo {tipoDte}</p>
+              <p className="text-xs mt-0.5">
+                {currentCaf?.motivoBloqueo ||
+                  `No hay un archivo CAF vigente para el tipo DTE ${tipoDte}. Cargue un CAF o active "Emitir como prueba".`}
+              </p>
+            </div>
           </div>
+          <Link
+            href="/caf"
+            className="text-xs font-semibold text-red-900 underline shrink-0 mt-0.5"
+          >
+            Ir a Folios CAF →
+          </Link>
         </div>
       )}
 
@@ -255,7 +306,7 @@ export function EmitirClient({
 
       {result && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-emerald-900 text-sm">
-          <div className="flex items-center gap-2 font-semibold">
+          <div className="flex items-center gap-2 font-semibold tabular-nums">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>
               Documento emitido — Folio #{result.folio} · Track ID: {result.trackId} ({result.estado})
@@ -278,8 +329,11 @@ export function EmitirClient({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-200"
+      >
+        <section className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Tipo de documento *
@@ -305,26 +359,26 @@ export function EmitirClient({
               required
               value={fechaEmision}
               onChange={(e) => setFechaEmision(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102B42]"
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102B42] tabular-nums"
             />
           </div>
-        </div>
+        </section>
 
         {needsRef && (
-          <div className="bg-white rounded-xl border border-amber-200 p-5 shadow-sm space-y-4">
+          <section className="p-5 bg-amber-50/30 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
                 <Info className="w-4 h-4 text-amber-600" />
-                Referencia Tributaria SII (Obligatoria para NC/ND)
+                Referencia Tributaria SII
               </h3>
               {referenceOptions.length > 0 && (
                 <select
                   defaultValue=""
                   onChange={(e) => handleSelectReferenceDoc(e.target.value)}
-                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50"
+                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
                 >
                   <option value="" disabled>
-                    Cargar desde historial reciente...
+                    Cargar DTE desde historial...
                   </option>
                   {referenceOptions.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -349,7 +403,7 @@ export function EmitirClient({
                       tpoDocRef: Number(e.target.value) as SupportedDteType,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
                   <option value={33}>33 — Factura Afecta</option>
                   <option value={34}>34 — Factura Exenta</option>
@@ -371,7 +425,7 @@ export function EmitirClient({
                     setReferencia({ ...referencia, folioRef: Number(e.target.value) })
                   }
                   placeholder="Ej. 105"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white tabular-nums"
                 />
               </div>
               <div>
@@ -385,7 +439,7 @@ export function EmitirClient({
                   onChange={(e) =>
                     setReferencia({ ...referencia, fchRef: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white tabular-nums"
                 />
               </div>
               <div>
@@ -400,7 +454,7 @@ export function EmitirClient({
                       codRef: Number(e.target.value) as CodRefType,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
                   <option value={1}>1 — Anula Documento</option>
                   <option value={2}>2 — Corrige Texto</option>
@@ -423,7 +477,7 @@ export function EmitirClient({
                   onChange={(e) =>
                     setReferencia({ ...referencia, razonRef: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 />
               </div>
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 pt-4 cursor-pointer">
@@ -436,12 +490,31 @@ export function EmitirClient({
                 Documento exento de IVA (0%)
               </label>
             </div>
-          </div>
+          </section>
         )}
 
         {tipoDte !== 39 && (
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-slate-800">Datos del receptor</h3>
+          <section className="p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-sm text-slate-800">Datos del receptor</h3>
+              {frequentClients.length > 0 && (
+                <select
+                  defaultValue=""
+                  onChange={(e) => handleSelectFrequentClient(e.target.value)}
+                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50"
+                >
+                  <option value="" disabled>
+                    Autocompletar cliente frecuente...
+                  </option>
+                  {frequentClients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.razonSocial} ({RutValidator.formatDisplay(c.rut)})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -453,12 +526,15 @@ export function EmitirClient({
                   placeholder="76192083-9"
                   value={receptor.rutRecep}
                   onChange={(e) => setReceptor({ ...receptor, rutRecep: e.target.value })}
-                  className={`w-full px-3 py-2 text-sm border rounded-lg ${
-                    receptor.rutRecep === "" || rutValid
-                      ? "border-slate-300"
-                      : "border-red-400"
+                  className={`w-full px-3 py-2 text-sm border rounded-lg tabular-nums ${
+                    showRutInvalidError ? "border-red-400" : "border-slate-300"
                   }`}
                 />
+                {showRutInvalidError && (
+                  <p className="text-[11px] text-red-600 mt-1">
+                    RUT inválido (revise dígito verificador)
+                  </p>
+                )}
               </div>
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -543,10 +619,10 @@ export function EmitirClient({
                 />
               </div>
             </div>
-          </div>
+          </section>
         )}
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <section className="p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm text-slate-800">Detalle de ítems</h3>
             <button
@@ -595,7 +671,7 @@ export function EmitirClient({
                       qtyItem: e.target.value === "" ? 0 : Number(e.target.value),
                     })
                   }
-                  className="col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg text-right"
+                  className="col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg text-right tabular-nums"
                 />
                 <input
                   type="number"
@@ -607,7 +683,7 @@ export function EmitirClient({
                       prcItem: e.target.value === "" ? 0 : Number(e.target.value),
                     })
                   }
-                  className="col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg text-right"
+                  className="col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg text-right tabular-nums"
                 />
                 <button
                   type="button"
@@ -621,28 +697,33 @@ export function EmitirClient({
             ))}
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex flex-col items-end space-y-1 text-sm">
-            <p className="text-slate-600">
-              {totals.tasaIVA === 0 ? "Exento:" : "Neto:"}{" "}
-              <strong className="text-slate-900">
-                ${(totals.mntNeto + totals.mntExe).toLocaleString("es-CL")}
-              </strong>
-            </p>
-            <p className="text-slate-600">
-              IVA ({totals.tasaIVA}%):{" "}
-              <strong className="text-slate-900">${totals.iva.toLocaleString("es-CL")}</strong>
-            </p>
-            <p className="text-lg font-bold text-[#102B42]">
-              Total: ${totals.mntTotal.toLocaleString("es-CL")}
-            </p>
+          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-end justify-between gap-4">
+            <div className="text-xs text-slate-500">
+              {!rutValid && "Complete un RUT de receptor válido para habilitar el envío."}
+            </div>
+            <div className="flex flex-col items-end space-y-1 text-sm tabular-nums">
+              <p className="text-slate-600">
+                {totals.tasaIVA === 0 ? "Exento:" : "Neto:"}{" "}
+                <strong className="text-slate-900">
+                  ${(totals.mntNeto + totals.mntExe).toLocaleString("es-CL")}
+                </strong>
+              </p>
+              <p className="text-slate-600">
+                IVA ({totals.tasaIVA}%):{" "}
+                <strong className="text-slate-900">${totals.iva.toLocaleString("es-CL")}</strong>
+              </p>
+              <p className="text-lg font-bold text-[#102B42]">
+                Total: ${totals.mntTotal.toLocaleString("es-CL")}
+              </p>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div className="flex justify-end">
+        <div className="px-5 py-4 bg-slate-50/70 flex justify-end rounded-b-xl">
           <button
             type="submit"
             disabled={submitting || cafBlocked || !rutValid}
-            className="px-6 py-3 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors disabled:opacity-40 cursor-pointer"
+            className="px-6 py-2.5 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors disabled:opacity-40 cursor-pointer"
           >
             {submitting ? "Emitiendo..." : "Emitir documento"}
           </button>
