@@ -4,9 +4,17 @@ import { jwtVerify } from "jose";
 import { RoleGuard, type UserRole } from "@/domain/auth";
 
 const COOKIE_NAME = "ionetech_session";
-const SECRET = new TextEncoder().encode(
-  process.env.SESSION_SECRET || "ionetech-dte-session-secret-key-2026-dev-only"
-);
+
+function getSessionSecret(): Uint8Array {
+  const envSecret = process.env.SESSION_SECRET;
+  if (!envSecret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET es obligatorio en producción");
+    }
+    return new TextEncoder().encode("ionetech-dte-session-secret-key-2026-dev-only");
+  }
+  return new TextEncoder().encode(envSecret);
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -30,7 +38,7 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
-    const { payload } = await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, getSessionSecret());
     const rol = payload.rol as UserRole;
 
     if (!RoleGuard.canAccess(rol, pathname)) {

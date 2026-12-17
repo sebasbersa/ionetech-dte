@@ -128,5 +128,5 @@ npm run test:coverage
 
 | Rol | Correo | Contraseña | Permisos |
 | :--- | :--- | :--- | :--- |
-| `ADMIN` | `admin@ionetech.cl` | `Ionetech2026!` | Acceso total (Dashboard, Emitir, Historial, Empresa, CAF) |
+| `ADMIN` | `admin@ionetech.cl` | `Admin2026!` | Acceso total (Dashboard, Emitir, Historial, Empresa, CAF) |
 | `EMISOR` | `emisor@ionetech.cl` | `Emisor2026!` | Operación diaria (Dashboard, Emitir DTE, Historial) |
