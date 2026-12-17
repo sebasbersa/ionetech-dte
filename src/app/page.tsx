@@ -180,6 +180,12 @@ export default async function DashboardPage({
               <FileText className="w-4 h-4 text-[#102B42]" />
               Últimos documentos emitidos
             </h3>
+            <Link
+              href="/historial"
+              className="text-xs font-semibold text-[#102B42] hover:underline"
+            >
+              Ver historial completo →
+            </Link>
           </div>
           {ultimosDtes.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">

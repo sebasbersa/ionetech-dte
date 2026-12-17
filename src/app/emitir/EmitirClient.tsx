@@ -1,9 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FilePlus2, Plus, Trash2 } from "lucide-react";
-import { DteCalculator, type SupportedDteType } from "@/domain/dte";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  FilePlus2,
+  Info,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import {
+  DteCalculator,
+  isReferenceRequired,
+  type CodRefType,
+  type SupportedDteType,
+} from "@/domain/dte";
+import type { EmissionPrefill } from "@/domain/historial";
 import { RutValidator } from "@/domain/rut";
 
 interface CafSummary {
@@ -11,6 +26,15 @@ interface CafSummary {
   vigente: boolean;
   foliosDisponibles: number;
   motivoBloqueo?: string;
+}
+
+interface ReferenceOption {
+  id: string;
+  tipoDte: number;
+  folio: number;
+  fechaEmision: string;
+  razonSocial: string;
+  mntTotal: number;
 }
 
 interface ItemRow {
@@ -25,33 +49,70 @@ function getLocalChileDate(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
 }
 
-export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
+export function EmitirClient({
+  cafSummaries,
+  initialPrefill = null,
+  prefillNotice = null,
+  referenceOptions = [],
+}: {
+  cafSummaries: CafSummary[];
+  initialPrefill?: EmissionPrefill | null;
+  prefillNotice?: string | null;
+  referenceOptions?: ReferenceOption[];
+}) {
   const router = useRouter();
-  const [tipoDte, setTipoDte] = useState<SupportedDteType>(33);
+  const [tipoDte, setTipoDte] = useState<SupportedDteType>(
+    initialPrefill?.tipoDte ?? 33
+  );
   const [isTesting, setIsTesting] = useState(false);
+  const [esExento, setEsExento] = useState(
+    initialPrefill?.referencia?.tpoDocRef === 34
+  );
   const [fechaEmision, setFechaEmision] = useState(getLocalChileDate);
   const [receptor, setReceptor] = useState({
-    rutRecep: "",
-    rznSocRecep: "",
-    giroRecep: "",
-    correoRecep: "",
-    dirRecep: "",
-    cmnaRecep: "",
-    ciudadRecep: "SANTIAGO",
+    rutRecep: initialPrefill?.receptor?.rutRecep ?? "",
+    rznSocRecep: initialPrefill?.receptor?.rznSocRecep ?? "",
+    giroRecep: initialPrefill?.receptor?.giroRecep ?? "",
+    correoRecep: initialPrefill?.receptor?.correoRecep ?? "",
+    dirRecep: initialPrefill?.receptor?.dirRecep ?? "",
+    cmnaRecep: initialPrefill?.receptor?.cmnaRecep ?? "",
+    ciudadRecep: initialPrefill?.receptor?.ciudadRecep ?? "SANTIAGO",
   });
-  const [items, setItems] = useState<ItemRow[]>([
-    {
-      vlrCodigo: "",
-      nmbItem: "",
-      qtyItem: 1,
-      unmdItem: "UN",
-      prcItem: 0,
-    },
-  ]);
+  const [referencia, setReferencia] = useState<{
+    tpoDocRef: SupportedDteType;
+    folioRef: number;
+    fchRef: string;
+    codRef: CodRefType;
+    razonRef: string;
+  }>({
+    tpoDocRef: initialPrefill?.referencia?.tpoDocRef ?? 33,
+    folioRef: initialPrefill?.referencia?.folioRef ?? 0,
+    fchRef: initialPrefill?.referencia?.fchRef ?? getLocalChileDate(),
+    codRef: initialPrefill?.referencia?.codRef ?? 1,
+    razonRef: initialPrefill?.referencia?.razonRef ?? "",
+  });
+  const [items, setItems] = useState<ItemRow[]>(
+    initialPrefill?.items.map((it) => ({
+      vlrCodigo: it.vlrCodigo ?? "",
+      nmbItem: it.nmbItem,
+      qtyItem: it.qtyItem,
+      unmdItem: it.unmdItem ?? "UN",
+      prcItem: it.prcItem,
+    })) ?? [
+      {
+        vlrCodigo: "",
+        nmbItem: "",
+        qtyItem: 1,
+        unmdItem: "UN",
+        prcItem: 0,
+      },
+    ]
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
+    id: string;
     folio: number;
     trackId: string;
     estado: string;
@@ -59,9 +120,14 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
 
   const currentCaf = cafSummaries.find((c) => c.tipoDte === tipoDte);
   const cafBlocked = !isTesting && (!currentCaf || !currentCaf.vigente);
+  const needsRef = isReferenceRequired(tipoDte);
 
-  const totals = DteCalculator.calculateDisplayTotals(tipoDte, items);
-  const rutValid = tipoDte === 39 || (receptor.rutRecep.trim() !== "" && RutValidator.isValid(receptor.rutRecep));
+  const totals = DteCalculator.calculateDisplayTotals(tipoDte, items, {
+    esExento: needsRef ? esExento : undefined,
+  });
+  const rutValid =
+    tipoDte === 39 ||
+    (receptor.rutRecep.trim() !== "" && RutValidator.isValid(receptor.rutRecep));
 
   function updateItem(idx: number, patch: Partial<ItemRow>) {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
@@ -78,6 +144,25 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
     setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
   }
 
+  function handleSelectReferenceDoc(docId: string) {
+    const found = referenceOptions.find((o) => o.id === docId);
+    if (!found) return;
+    setReferencia((prev) => ({
+      ...prev,
+      tpoDocRef: found.tipoDte as SupportedDteType,
+      folioRef: found.folio,
+      fchRef: found.fechaEmision,
+      razonRef:
+        prev.razonRef ||
+        (tipoDte === 61
+          ? `Anula DTE ${found.tipoDte} folio ${found.folio}`
+          : `Ajuste DTE ${found.tipoDte} folio ${found.folio}`),
+    }));
+    if (found.tipoDte === 34) {
+      setEsExento(true);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -91,9 +176,11 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
         body: JSON.stringify({
           tipoDte,
           fechaEmision,
-          formaPago: 1,
+          formaPago: initialPrefill?.formaPago ?? 1,
           isTesting,
+          esExento: needsRef ? esExento : undefined,
           receptor: tipoDte === 39 ? undefined : receptor,
+          referencia: needsRef ? referencia : undefined,
           items,
         }),
       });
@@ -102,6 +189,7 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
         setError(data.error || "Error al emitir documento");
       } else {
         setResult({
+          id: data.documento.id,
           folio: data.documento.folio,
           trackId: data.documento.trackId,
           estado: data.documento.estadoSii,
@@ -124,7 +212,7 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
             Emitir DTE
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Complete los datos del documento para emitirlo.
+            Complete los datos del documento para emitirlo ante el SII vía IoneTax API.
           </p>
         </div>
 
@@ -138,6 +226,13 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
           Emitir como prueba
         </label>
       </div>
+
+      {prefillNotice && (
+        <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 flex items-center gap-2.5 text-sm">
+          <Copy className="w-4 h-4 text-sky-700 shrink-0" />
+          <span>{prefillNotice}</span>
+        </div>
+      )}
 
       {cafBlocked && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 flex items-start gap-3">
@@ -159,11 +254,27 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
       )}
 
       {result && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-emerald-900 font-semibold text-sm">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          <span>
-            Documento emitido — Folio #{result.folio} · Track ID: {result.trackId} ({result.estado})
-          </span>
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-emerald-900 text-sm">
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span>
+              Documento emitido — Folio #{result.folio} · Track ID: {result.trackId} ({result.estado})
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <a
+              href={`/api/dtes/${result.id}/xml`}
+              className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              Descargar XML
+            </a>
+            <Link
+              href="/historial"
+              className="px-3 py-1.5 rounded-lg bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              Ir al Historial
+            </Link>
+          </div>
         </div>
       )}
 
@@ -181,6 +292,8 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
               <option value={33}>33 — Factura Electrónica Afecta (19% IVA)</option>
               <option value={34}>34 — Factura Exenta Electrónica (0% IVA)</option>
               <option value={39}>39 — Boleta Electrónica</option>
+              <option value={61}>61 — Nota de Crédito Electrónica</option>
+              <option value={56}>56 — Nota de Débito Electrónica</option>
             </select>
           </div>
           <div>
@@ -196,6 +309,135 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
             />
           </div>
         </div>
+
+        {needsRef && (
+          <div className="bg-white rounded-xl border border-amber-200 p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
+                <Info className="w-4 h-4 text-amber-600" />
+                Referencia Tributaria SII (Obligatoria para NC/ND)
+              </h3>
+              {referenceOptions.length > 0 && (
+                <select
+                  defaultValue=""
+                  onChange={(e) => handleSelectReferenceDoc(e.target.value)}
+                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50"
+                >
+                  <option value="" disabled>
+                    Cargar desde historial reciente...
+                  </option>
+                  {referenceOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      Tipo {opt.tipoDte} #{opt.folio} — {opt.razonSocial} ($
+                      {opt.mntTotal.toLocaleString("es-CL")})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tipo Doc. Ref *
+                </label>
+                <select
+                  value={referencia.tpoDocRef}
+                  onChange={(e) =>
+                    setReferencia({
+                      ...referencia,
+                      tpoDocRef: Number(e.target.value) as SupportedDteType,
+                    })
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value={33}>33 — Factura Afecta</option>
+                  <option value={34}>34 — Factura Exenta</option>
+                  <option value={39}>39 — Boleta</option>
+                  <option value={56}>56 — Nota de Débito</option>
+                  <option value={61}>61 — Nota de Crédito</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Folio Ref *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={referencia.folioRef || ""}
+                  onChange={(e) =>
+                    setReferencia({ ...referencia, folioRef: Number(e.target.value) })
+                  }
+                  placeholder="Ej. 105"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Fecha Doc. Ref *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={referencia.fchRef}
+                  onChange={(e) =>
+                    setReferencia({ ...referencia, fchRef: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Código Referencia *
+                </label>
+                <select
+                  value={referencia.codRef}
+                  onChange={(e) =>
+                    setReferencia({
+                      ...referencia,
+                      codRef: Number(e.target.value) as CodRefType,
+                    })
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value={1}>1 — Anula Documento</option>
+                  <option value={2}>2 — Corrige Texto</option>
+                  <option value={3}>3 — Corrige Montos</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Razón de Referencia *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={90}
+                  placeholder="Ej. Anulación por error en glosa o devolución de mercadería"
+                  value={referencia.razonRef}
+                  onChange={(e) =>
+                    setReferencia({ ...referencia, razonRef: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 pt-4 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={esExento}
+                  onChange={(e) => setEsExento(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                Documento exento de IVA (0%)
+              </label>
+            </div>
+          </div>
+        )}
 
         {tipoDte !== 39 && (
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
@@ -227,7 +469,9 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   required
                   placeholder="Nombre o razón social del cliente"
                   value={receptor.rznSocRecep}
-                  onChange={(e) => setReceptor({ ...receptor, rznSocRecep: e.target.value })}
+                  onChange={(e) =>
+                    setReceptor({ ...receptor, rznSocRecep: e.target.value })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -238,7 +482,9 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   required
                   placeholder="Actividad o giro comercial"
                   value={receptor.giroRecep}
-                  onChange={(e) => setReceptor({ ...receptor, giroRecep: e.target.value })}
+                  onChange={(e) =>
+                    setReceptor({ ...receptor, giroRecep: e.target.value })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -250,7 +496,9 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   type="email"
                   placeholder="contacto@cliente.cl"
                   value={receptor.correoRecep}
-                  onChange={(e) => setReceptor({ ...receptor, correoRecep: e.target.value })}
+                  onChange={(e) =>
+                    setReceptor({ ...receptor, correoRecep: e.target.value })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -263,7 +511,9 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   required
                   placeholder="Calle y número"
                   value={receptor.dirRecep}
-                  onChange={(e) => setReceptor({ ...receptor, dirRecep: e.target.value })}
+                  onChange={(e) =>
+                    setReceptor({ ...receptor, dirRecep: e.target.value })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -274,7 +524,9 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   required
                   placeholder="Ej. Providencia"
                   value={receptor.cmnaRecep}
-                  onChange={(e) => setReceptor({ ...receptor, cmnaRecep: e.target.value })}
+                  onChange={(e) =>
+                    setReceptor({ ...receptor, cmnaRecep: e.target.value })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -284,7 +536,9 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   type="text"
                   required
                   value={receptor.ciudadRecep}
-                  onChange={(e) => setReceptor({ ...receptor, ciudadRecep: e.target.value })}
+                  onChange={(e) =>
+                    setReceptor({ ...receptor, ciudadRecep: e.target.value })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -336,7 +590,11 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   min={1}
                   required
                   value={Number.isFinite(item.qtyItem) ? item.qtyItem : ""}
-                  onChange={(e) => updateItem(idx, { qtyItem: e.target.value === "" ? 0 : Number(e.target.value) })}
+                  onChange={(e) =>
+                    updateItem(idx, {
+                      qtyItem: e.target.value === "" ? 0 : Number(e.target.value),
+                    })
+                  }
                   className="col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg text-right"
                 />
                 <input
@@ -344,7 +602,11 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
                   min={0}
                   required
                   value={Number.isFinite(item.prcItem) ? item.prcItem : ""}
-                  onChange={(e) => updateItem(idx, { prcItem: e.target.value === "" ? 0 : Number(e.target.value) })}
+                  onChange={(e) =>
+                    updateItem(idx, {
+                      prcItem: e.target.value === "" ? 0 : Number(e.target.value),
+                    })
+                  }
                   className="col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg text-right"
                 />
                 <button
@@ -361,7 +623,7 @@ export function EmitirClient({ cafSummaries }: { cafSummaries: CafSummary[] }) {
 
           <div className="pt-4 border-t border-slate-200 flex flex-col items-end space-y-1 text-sm">
             <p className="text-slate-600">
-              {tipoDte === 34 ? "Exento:" : "Neto:"}{" "}
+              {totals.tasaIVA === 0 ? "Exento:" : "Neto:"}{" "}
               <strong className="text-slate-900">
                 ${(totals.mntNeto + totals.mntExe).toLocaleString("es-CL")}
               </strong>

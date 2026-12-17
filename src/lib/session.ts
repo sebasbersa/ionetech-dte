@@ -11,20 +11,29 @@ export interface SessionPayload {
 }
 
 const COOKIE_NAME = "ionetech_session";
-const SECRET = new TextEncoder().encode(
-  process.env.SESSION_SECRET || "ionetech-dte-session-secret-key-2026-dev-only"
-);
+
+function getSessionSecret(): Uint8Array {
+  const envSecret = process.env.SESSION_SECRET;
+  if (!envSecret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET es obligatorio en producción");
+    }
+    return new TextEncoder().encode("ionetech-dte-session-secret-key-2026-dev-only");
+  }
+  return new TextEncoder().encode(envSecret);
+}
 
 export async function createSessionCookie(payload: SessionPayload): Promise<void> {
   const token = await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("60m") // RNF_04: expira tras 60 minutos
-    .sign(SECRET);
+    .sign(getSessionSecret());
 
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production" && process.env.ALLOW_INSECURE_COOKIE !== "true",
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60,
@@ -37,7 +46,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, getSessionSecret());
     return {
       userId: String(payload.userId),
       empresaId: String(payload.empresaId),

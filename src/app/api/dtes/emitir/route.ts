@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const rawTipo = Number(body.tipoDte);
     if (!isSupportedDteType(rawTipo)) {
       return NextResponse.json(
-        { error: "Tipo de documento no soportado (use 33, 34 o 39)" },
+        { error: "Tipo de documento no soportado (use 33, 34, 39, 56 o 61)" },
         { status: 400 }
       );
     }
@@ -47,7 +47,9 @@ export async function POST(req: Request) {
       formaPago: Number(body.formaPago ?? 1),
       glosaPago: body.glosaPago ? String(body.glosaPago) : undefined,
       isTesting,
+      esExento: typeof body.esExento === "boolean" ? body.esExento : undefined,
       receptor: body.receptor as Parameters<typeof DtePayloadBuilder.build>[0]["receptor"],
+      referencia: body.referencia as Parameters<typeof DtePayloadBuilder.build>[0]["referencia"],
       items: body.items as Parameters<typeof DtePayloadBuilder.build>[0]["items"],
     });
 
@@ -151,6 +153,11 @@ export async function POST(req: Request) {
           trackId: apiResponse.dte.trackId,
           apiDteId: apiResponse.dte.id,
           esPrueba: isTesting,
+          tipoDocRef: payload.referencia?.tpoDocRef ?? null,
+          folioRef: payload.referencia?.folioRef ?? null,
+          fechaRef: payload.referencia ? new Date(`${payload.referencia.fchRef}T00:00:00.000Z`) : null,
+          codRef: payload.referencia?.codRef ?? null,
+          razonRef: payload.referencia?.razonRef ?? null,
           detalles: {
             create: payload.detalles.map((d) => ({
               nroLinDet: d.nroLinDet,
@@ -194,7 +201,11 @@ export async function POST(req: Request) {
       message.includes("obligatorio") ||
       message.includes("ítem") ||
       message.includes("inválid") ||
+      message.includes("cantidad") ||
+      message.includes("precio") ||
       message.includes("Fecha") ||
+      message.includes("referencia") ||
+      message.includes("Referencia") ||
       message.includes("Complete");
     return NextResponse.json({ error: message }, { status: isClientError ? 400 : 500 });
   }

@@ -1,6 +1,7 @@
 import { RutValidator } from "./rut";
 
-export type SupportedDteType = 33 | 34 | 39;
+export type SupportedDteType = 33 | 34 | 39 | 56 | 61;
+export type CodRefType = 1 | 2 | 3;
 
 export interface DteItemInput {
   vlrCodigo?: string;
@@ -29,6 +30,14 @@ export interface DteReceptorInput {
   ciudadRecep: string;
 }
 
+export interface DteReferenciaInput {
+  tpoDocRef: SupportedDteType;
+  folioRef: number;
+  fchRef: string;
+  codRef: CodRefType;
+  razonRef: string;
+}
+
 export interface EmitirDteApiPayload {
   rutEmisor: string;
   tipoDTE: SupportedDteType;
@@ -37,6 +46,7 @@ export interface EmitirDteApiPayload {
   termPagoGlosa?: string;
   isTesting?: boolean;
   receptor?: DteReceptorInput;
+  referencia?: DteReferenciaInput;
   totales: DteTotals;
   detalles: Array<{
     nroLinDet: number;
@@ -54,10 +64,27 @@ const TAX_RATES: Record<SupportedDteType, number> = {
   33: 19,
   34: 0,
   39: 19,
+  56: 19,
+  61: 19,
 };
 
 export function isSupportedDteType(value: number): value is SupportedDteType {
-  return value === 33 || value === 34 || value === 39;
+  return value === 33 || value === 34 || value === 39 || value === 56 || value === 61;
+}
+
+export function isReferenceRequired(tipoDte: SupportedDteType): boolean {
+  return tipoDte === 56 || tipoDte === 61;
+}
+
+export function getDteTypeLabel(tipoDte: number): string {
+  const labels: Record<number, string> = {
+    33: "Factura Electrónica",
+    34: "Factura Exenta",
+    39: "Boleta Electrónica",
+    56: "Nota de Débito",
+    61: "Nota de Crédito",
+  };
+  return labels[tipoDte] ?? `DTE ${tipoDte}`;
 }
 
 /**
@@ -72,7 +99,11 @@ export class DteCalculator {
     return Math.round(qty * price);
   }
 
-  static calculateTotals(tipoDte: SupportedDteType, items: DteItemInput[]): DteTotals {
+  static calculateTotals(
+    tipoDte: SupportedDteType,
+    items: DteItemInput[],
+    options?: { esExento?: boolean }
+  ): DteTotals {
     if (!isSupportedDteType(tipoDte)) {
       throw new Error(`Tipo de DTE no soportado: ${tipoDte}`);
     }
@@ -85,7 +116,7 @@ export class DteCalculator {
       0
     );
 
-    const tasaIVA = TAX_RATES[tipoDte];
+    const tasaIVA = options?.esExento ? 0 : TAX_RATES[tipoDte];
     if (tasaIVA === 0) {
       return {
         mntNeto: 0,
@@ -109,7 +140,11 @@ export class DteCalculator {
   /**
    * Versión segura para previsualización en UI cuando el usuario edita campos numéricos.
    */
-  static calculateDisplayTotals(tipoDte: SupportedDteType, items: DteItemInput[]): DteTotals {
+  static calculateDisplayTotals(
+    tipoDte: SupportedDteType,
+    items: DteItemInput[],
+    options?: { esExento?: boolean }
+  ): DteTotals {
     const safeItems = (items || []).map((it) => ({
       ...it,
       qtyItem: Number.isFinite(it.qtyItem) && it.qtyItem > 0 ? it.qtyItem : 0,
@@ -121,7 +156,7 @@ export class DteCalculator {
       0
     );
 
-    const tasaIVA = TAX_RATES[tipoDte] ?? 19;
+    const tasaIVA = options?.esExento ? 0 : (TAX_RATES[tipoDte] ?? 19);
     if (tasaIVA === 0) {
       return { mntNeto: 0, mntExe: subtotal, tasaIVA: 0, iva: 0, mntTotal: subtotal };
     }
@@ -131,6 +166,39 @@ export class DteCalculator {
 }
 
 export class DtePayloadBuilder {
+  static validateReferencia(ref?: DteReferenciaInput): DteReferenciaInput {
+    if (!ref) {
+      throw new Error("Para Notas de Crédito (61) y Débito (56) la referencia al documento original es obligatoria");
+    }
+    if (!isSupportedDteType(ref.tpoDocRef)) {
+      throw new Error("Tipo de documento de referencia inválido");
+    }
+    if (!Number.isInteger(ref.folioRef) || ref.folioRef <= 0) {
+      throw new Error("El folio de referencia debe ser un número entero positivo");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ref.fchRef)) {
+      throw new Error("Fecha de referencia inválida (formato esperado YYYY-MM-DD)");
+    }
+    if (ref.codRef !== 1 && ref.codRef !== 2 && ref.codRef !== 3) {
+      throw new Error("Código de referencia SII inválido (use 1: Anula, 2: Corrige texto, 3: Corrige montos)");
+    }
+    const razon = ref.razonRef?.trim() || "";
+    if (!razon) {
+      throw new Error("Debe indicar la razón de referencia");
+    }
+    if (razon.length > 90) {
+      throw new Error("La razón de referencia no puede superar los 90 caracteres");
+    }
+
+    return {
+      tpoDocRef: ref.tpoDocRef,
+      folioRef: ref.folioRef,
+      fchRef: ref.fchRef,
+      codRef: ref.codRef,
+      razonRef: razon,
+    };
+  }
+
   static build(params: {
     rutEmisor: string;
     tipoDte: SupportedDteType;
@@ -138,7 +206,9 @@ export class DtePayloadBuilder {
     formaPago: number;
     glosaPago?: string;
     isTesting?: boolean;
+    esExento?: boolean;
     receptor?: DteReceptorInput;
+    referencia?: DteReferenciaInput;
     items: DteItemInput[];
   }): EmitirDteApiPayload {
     if (!isSupportedDteType(params.tipoDte)) {
@@ -156,11 +226,18 @@ export class DtePayloadBuilder {
     if (params.tipoDte !== 39) {
       const r = params.receptor;
       if (!r || !RutValidator.isValid(r.rutRecep)) {
-        throw new Error("Para Facturas (33/34) el RUT del receptor es obligatorio y debe ser válido");
+        throw new Error(
+          `Para ${getDteTypeLabel(params.tipoDte)} (${params.tipoDte}) el RUT del receptor es obligatorio y debe ser válido`
+        );
       }
       if (!r.rznSocRecep?.trim() || !r.giroRecep?.trim() || !r.dirRecep?.trim() || !r.cmnaRecep?.trim() || !r.ciudadRecep?.trim()) {
         throw new Error("Complete razón social, giro, dirección, comuna y ciudad del receptor");
       }
+    }
+
+    let validReferencia: DteReferenciaInput | undefined;
+    if (isReferenceRequired(params.tipoDte)) {
+      validReferencia = this.validateReferencia(params.referencia);
     }
 
     if (!Array.isArray(params.items) || params.items.length === 0) {
@@ -177,7 +254,11 @@ export class DtePayloadBuilder {
       }
     }
 
-    const totales = DteCalculator.calculateTotals(params.tipoDte, params.items);
+    const esExento =
+      params.esExento ??
+      (isReferenceRequired(params.tipoDte) && validReferencia?.tpoDocRef === 34);
+
+    const totales = DteCalculator.calculateTotals(params.tipoDte, params.items, { esExento });
 
     const detalles = params.items.map((item, idx) => ({
       nroLinDet: idx + 1,
@@ -208,6 +289,7 @@ export class DtePayloadBuilder {
             ciudadRecep: params.receptor.ciudadRecep.trim(),
           }
         : undefined,
+      referencia: validReferencia,
       totales,
       detalles,
     };

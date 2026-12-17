@@ -129,11 +129,16 @@ model DocumentoTributario {
   tasaIva      Int      @default(19) @map("tasa_iva")
   iva          Int
   mntTotal     Int      @map("mnt_total")
-  estadoSii    String   @default("EMITIDO") @map("estado_sii") @db.VarChar(30)
-  trackId      String?  @map("track_id") @db.VarChar(60)
-  apiDteId     String?  @map("api_dte_id") @db.VarChar(80)
-  esPrueba     Boolean  @default(false) @map("es_prueba")
-  createdAt    DateTime @default(now()) @map("created_at")
+  estadoSii    String    @default("EMITIDO") @map("estado_sii") @db.VarChar(30)
+  trackId      String?   @map("track_id") @db.VarChar(60)
+  apiDteId     String?   @map("api_dte_id") @db.VarChar(80)
+  esPrueba     Boolean   @default(false) @map("es_prueba")
+  tipoDocRef   Int?      @map("tipo_doc_ref")
+  folioRef     Int?      @map("folio_ref")
+  fechaRef     DateTime? @map("fecha_ref") @db.Date
+  codRef       Int?      @map("cod_ref")
+  razonRef     String?   @map("razon_ref") @db.VarChar(90)
+  createdAt    DateTime  @default(now()) @map("created_at")
 
   empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   usuario  Usuario            @relation(fields: [usuarioId], references: [id])

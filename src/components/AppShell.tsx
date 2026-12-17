@@ -6,6 +6,7 @@ import {
   Building2,
   FilePlus2,
   FileKey2,
+  FileText,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
@@ -28,6 +29,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const navItems = [
     { href: "/", label: "Resumen", icon: LayoutDashboard, adminOnly: false },
     { href: "/emitir", label: "Emitir DTE", icon: FilePlus2, adminOnly: false },
+    { href: "/historial", label: "Historial DTE", icon: FileText, adminOnly: false },
     { href: "/empresa", label: "Datos Empresa", icon: Building2, adminOnly: true },
     { href: "/caf", label: "Folios CAF", icon: FileKey2, adminOnly: true },
   ].filter((item) => !item.adminOnly || user.rol === "ADMIN");
@@ -40,7 +42,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <div className="min-h-screen flex bg-slate-50">
-      <aside className="w-64 h-screen sticky top-0 bg-[#102B42] text-white flex flex-col justify-between shrink-0">
+      <aside className="w-64 h-screen sticky top-0 bg-[#102B42] text-white flex flex-col justify-between shrink-0 print:hidden">
         <div>
           <div className="p-6 border-b border-slate-700/60">
             <div className="flex items-center gap-2.5">
