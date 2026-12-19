@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ShieldCheck } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,9 +42,11 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
         <div className="bg-[#102B42] p-6 text-white text-center">
-          <div className="w-12 h-12 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center mx-auto mb-3">
-            <ShieldCheck className="w-6 h-6 text-sky-300" />
-          </div>
+          <img
+            src="/logo-ionetech-cuadrado.png"
+            alt="iOneTech"
+            className="w-14 h-14 rounded-xl object-contain mx-auto mb-3 bg-white/10 p-1"
+          />
           <h1 className="text-xl font-bold">Ionetech DTE</h1>
           <p className="text-xs text-slate-300 mt-1">
             Sistema de Facturación Electrónica

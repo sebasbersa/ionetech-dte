@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/domain/auth";
@@ -49,9 +48,11 @@ export function AppShell({ user, children }: AppShellProps) {
       <div>
         <div className="p-5 border-b border-slate-700/60 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4 text-sky-300" />
-            </div>
+            <img
+              src="/logo-ionetech-cuadrado.png"
+              alt="iOneTech"
+              className="w-8 h-8 rounded-lg object-contain shrink-0"
+            />
             <div>
               <h1 className="font-bold text-sm tracking-tight">Ionetech DTE</h1>
               <p className="text-[11px] text-slate-300">Facturación Electrónica</p>
@@ -112,7 +113,11 @@ export function AppShell({ user, children }: AppShellProps) {
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
       <header className="md:hidden bg-[#102B42] text-white px-4 py-3 flex items-center justify-between print:hidden">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-sky-300" />
+          <img
+            src="/logo-ionetech-cuadrado.png"
+            alt="iOneTech"
+            className="w-7 h-7 rounded-md object-contain shrink-0"
+          />
           <span className="font-bold text-sm">Ionetech DTE</span>
         </div>
         <button
