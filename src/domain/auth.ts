@@ -17,8 +17,10 @@ const AUTHENTICATED_PREFIXES = [
   "/",
   "/emitir",
   "/historial",
+  "/clientes",
   "/perfil",
   "/api/dtes",
+  "/api/clientes",
   "/api/perfil",
 ];
 

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
+  Contact,
   FilePlus2,
   FileKey2,
   FileText,
@@ -35,6 +36,7 @@ export function AppShell({ user, children }: AppShellProps) {
     { href: "/", label: "Resumen", icon: LayoutDashboard, adminOnly: false },
     { href: "/emitir", label: "Emitir DTE", icon: FilePlus2, adminOnly: false },
     { href: "/historial", label: "Historial DTE", icon: FileText, adminOnly: false },
+    { href: "/clientes", label: "Clientes", icon: Contact, adminOnly: false },
     { href: "/empresa", label: "Datos Empresa", icon: Building2, adminOnly: true },
     { href: "/caf", label: "Folios CAF", icon: FileKey2, adminOnly: true },
     { href: "/usuarios", label: "Usuarios", icon: Users, adminOnly: true },

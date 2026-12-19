@@ -14,10 +14,12 @@ describe("RoleGuard (Control de Acceso - RF_01)", () => {
     expect(RoleGuard.canAccess("ADMIN", "/api/caf")).toBe(true);
   });
 
-  it("permite al rol EMISOR acceder a emisión, historial y cambio de su propia clave", () => {
+  it("permite al rol EMISOR acceder a emisión, historial, clientes y cambio de su propia clave", () => {
     expect(RoleGuard.canAccess("EMISOR", "/")).toBe(true);
     expect(RoleGuard.canAccess("EMISOR", "/emitir")).toBe(true);
     expect(RoleGuard.canAccess("EMISOR", "/historial")).toBe(true);
+    expect(RoleGuard.canAccess("EMISOR", "/clientes")).toBe(true);
+    expect(RoleGuard.canAccess("EMISOR", "/api/clientes")).toBe(true);
     expect(RoleGuard.canAccess("EMISOR", "/perfil")).toBe(true);
     expect(RoleGuard.canAccess("EMISOR", "/api/perfil/password")).toBe(true);
     expect(RoleGuard.canAccess("EMISOR", "/api/dtes/emitir")).toBe(true);
