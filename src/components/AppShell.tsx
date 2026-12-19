@@ -8,9 +8,11 @@ import {
   FilePlus2,
   FileKey2,
   FileText,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  Users,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/domain/auth";
@@ -35,6 +37,8 @@ export function AppShell({ user, children }: AppShellProps) {
     { href: "/historial", label: "Historial DTE", icon: FileText, adminOnly: false },
     { href: "/empresa", label: "Datos Empresa", icon: Building2, adminOnly: true },
     { href: "/caf", label: "Folios CAF", icon: FileKey2, adminOnly: true },
+    { href: "/usuarios", label: "Usuarios", icon: Users, adminOnly: true },
+    { href: "/perfil", label: "Mi contraseña", icon: KeyRound, adminOnly: false },
   ].filter((item) => !item.adminOnly || user.rol === "ADMIN");
 
   async function handleLogout() {
