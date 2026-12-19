@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { generateDtePdfBuffer } from "@/lib/dte-pdf";
+import { getIonetaxClient } from "@/services/ionetax-client";
 
 export async function GET(
   _req: Request,
@@ -18,10 +18,10 @@ export async function GET(
       id,
       empresaId: session.empresaId,
     },
-    include: {
-      empresa: true,
-      cliente: true,
-      detalles: { orderBy: { nroLinDet: "asc" } },
+    select: {
+      tipoDte: true,
+      folio: true,
+      apiDteId: true,
     },
   });
 
@@ -29,42 +29,26 @@ export async function GET(
     return NextResponse.json({ error: "Documento no encontrado" }, { status: 404 });
   }
 
-  const pdfBuffer = generateDtePdfBuffer({
-    tipoDte: documento.tipoDte,
-    folio: documento.folio,
-    fechaEmision: documento.fechaEmision.toISOString().slice(0, 10),
-    formaPago: documento.formaPago,
-    mntNeto: documento.mntNeto,
-    mntExe: documento.mntExe,
-    tasaIva: documento.tasaIva,
-    iva: documento.iva,
-    mntTotal: documento.mntTotal,
-    estadoSii: documento.estadoSii,
-    trackId: documento.trackId,
-    esPrueba: documento.esPrueba,
-    tipoDocRef: documento.tipoDocRef,
-    folioRef: documento.folioRef,
-    fechaRef: documento.fechaRef ? documento.fechaRef.toISOString().slice(0, 10) : null,
-    codRef: documento.codRef,
-    razonRef: documento.razonRef,
-    empresa: documento.empresa,
-    cliente: documento.cliente,
-    detalles: documento.detalles.map((d) => ({
-      nroLinDet: d.nroLinDet,
-      vlrCodigo: d.vlrCodigo,
-      nmbItem: d.nmbItem,
-      qtyItem: Number(d.qtyItem),
-      unmdItem: d.unmdItem,
-      prcItem: Number(d.prcItem),
-      montoItem: d.montoItem,
-    })),
-  });
+  if (!documento.apiDteId) {
+    return NextResponse.json(
+      { error: "El documento no tiene un ID asociado en IoneTax API para obtener su PDF" },
+      { status: 404 }
+    );
+  }
 
-  return new NextResponse(new Uint8Array(pdfBuffer), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="DTE_${documento.tipoDte}_${documento.folio}.pdf"`,
-    },
-  });
+  try {
+    const apiClient = getIonetaxClient();
+    const pdfBytes = await apiClient.obtenerPdfDte(documento.apiDteId);
+
+    return new NextResponse(pdfBytes, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="DTE_${documento.tipoDte}_${documento.folio}.pdf"`,
+      },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Error al obtener PDF desde IoneTax API";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
 }

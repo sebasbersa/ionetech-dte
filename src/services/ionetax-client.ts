@@ -23,6 +23,7 @@ export interface EmitirDteApiResponse {
 export interface IIonetaxClient {
   cargarCaf(rutEmpresa: string, cafXml: string): Promise<UploadCafResponse>;
   emitirDte(payload: EmitirDteApiPayload, folioSugerido: number): Promise<EmitirDteApiResponse>;
+  obtenerPdfDte(apiDteId: string): Promise<ArrayBuffer>;
 }
 
 export class HttpIonetaxClient implements IIonetaxClient {
@@ -65,6 +66,24 @@ export class HttpIonetaxClient implements IIonetaxClient {
     }
     return res.json();
   }
+
+  async obtenerPdfDte(apiDteId: string): Promise<ArrayBuffer> {
+    const res = await fetch(
+      `${this.baseUrl}/api/v1/dtes/${encodeURIComponent(apiDteId)}/pdf`,
+      {
+        method: "GET",
+        headers: {
+          "x-api-key": this.apiKey,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Error IoneTax API al obtener PDF (${res.status}): ${errText}`);
+    }
+    return res.arrayBuffer();
+  }
 }
 
 export class MockIonetaxClient implements IIonetaxClient {
@@ -89,6 +108,13 @@ export class MockIonetaxClient implements IIonetaxClient {
         trackId: payload.isTesting ? `TEST-RES0-${randomTrack}` : String(randomTrack),
       },
     };
+  }
+
+  async obtenerPdfDte(_apiDteId: string): Promise<ArrayBuffer> {
+    void _apiDteId;
+    throw new Error(
+      "En modo mock no existe un PDF real de IoneTax API. Desactive IONETAX_MOCK_MODE para obtener el PDF desde la API."
+    );
   }
 }
 

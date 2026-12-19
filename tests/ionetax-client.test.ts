@@ -104,4 +104,24 @@ describe("IonetaxClient (Integración IoneTax API v1.2.0)", () => {
     const client = getIonetaxClient();
     expect(client).toBeInstanceOf(HttpIonetaxClient);
   });
+
+  it("HttpIonetaxClient.obtenerPdfDte descarga PDF desde IoneTax API con x-api-key", async () => {
+    const fakePdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]).buffer;
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      arrayBuffer: async () => fakePdf,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const httpClient = new HttpIonetaxClient("https://api.ionetax.cl", "secret-key");
+    const result = await httpClient.obtenerPdfDte("api-123");
+    expect(result.byteLength).toBe(4);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.ionetax.cl/api/v1/dtes/api-123/pdf",
+      {
+        method: "GET",
+        headers: { "x-api-key": "secret-key" },
+      }
+    );
+  });
 });
