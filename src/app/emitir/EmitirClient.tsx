@@ -343,8 +343,8 @@ export function EmitirClient({
               onChange={(e) => setTipoDte(Number(e.target.value) as SupportedDteType)}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102B42]"
             >
-              <option value={33}>33 — Factura Electrónica Afecta (19% IVA)</option>
-              <option value={34}>34 — Factura Exenta Electrónica (0% IVA)</option>
+              <option value={33}>33 — Factura Electrónica Afecta</option>
+              <option value={34}>34 — Factura Exenta Electrónica</option>
               <option value={39}>39 — Boleta Electrónica</option>
               <option value={61}>61 — Nota de Crédito Electrónica</option>
               <option value={56}>56 — Nota de Débito Electrónica</option>
