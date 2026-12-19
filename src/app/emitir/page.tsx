@@ -17,7 +17,8 @@ export default async function EmitirPage({
 
   const params = await searchParams;
 
-  const [cafs, recentDtes, clientes] = await Promise.all([
+  const [empresa, cafs, recentDtes, clientes] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id: session.empresaId } }),
     prisma.archivoCaf.findMany({
       where: { empresaId: session.empresaId },
       orderBy: [{ createdAt: "desc" }],
@@ -142,6 +143,18 @@ export default async function EmitirPage({
   return (
     <AppShell user={session}>
       <EmitirClient
+        empresa={
+          empresa
+            ? {
+                rut: empresa.rut,
+                razonSocial: empresa.razonSocial,
+                giro: empresa.giro,
+                direccion: empresa.direccion,
+                comuna: empresa.comuna,
+                ciudad: empresa.ciudad,
+              }
+            : null
+        }
         cafSummaries={cafSummaries}
         initialPrefill={initialPrefill}
         prefillNotice={prefillNotice}

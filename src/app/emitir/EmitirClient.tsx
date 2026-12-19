@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   DteCalculator,
+  getDteTypeLabel,
   isReferenceRequired,
   type CodRefType,
   type SupportedDteType,
@@ -68,13 +69,24 @@ function getLocalChileDate(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
 }
 
+interface EmpresaSummary {
+  rut: string;
+  razonSocial: string;
+  giro: string;
+  direccion: string;
+  comuna: string;
+  ciudad: string;
+}
+
 export function EmitirClient({
+  empresa = null,
   cafSummaries,
   initialPrefill = null,
   prefillNotice = null,
   referenceOptions = [],
   frequentClients = [],
 }: {
+  empresa?: EmpresaSummary | null;
   cafSummaries: CafSummary[];
   initialPrefill?: EmissionPrefill | null;
   prefillNotice?: string | null;
@@ -82,6 +94,7 @@ export function EmitirClient({
   frequentClients?: FrequentClient[];
 }) {
   const router = useRouter();
+  const [showPreview, setShowPreview] = useState(false);
   const [tipoDte, setTipoDte] = useState<SupportedDteType>(
     initialPrefill?.tipoDte ?? 33
   );
@@ -211,8 +224,14 @@ export function EmitirClient({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleOpenPreview(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
+    if (cafBlocked || !rutValid) return;
+    setShowPreview(true);
+  }
+
+  async function handleConfirmEmit() {
     setError("");
     setResult(null);
     setSubmitting(true);
@@ -234,17 +253,29 @@ export function EmitirClient({
       });
       const data = await res.json();
       if (!res.ok) {
+        setShowPreview(false);
         setError(data.error || "Error al emitir documento");
       } else {
+        const docId: string = data.documento.id;
+        const docFolio: number = data.documento.folio;
+        setShowPreview(false);
         setResult({
-          id: data.documento.id,
-          folio: data.documento.folio,
+          id: docId,
+          folio: docFolio,
           trackId: data.documento.trackId,
           estado: data.documento.estadoSii,
         });
+        // Descarga automática del PDF del documento tributario emitido
+        const link = document.createElement("a");
+        link.href = `/api/dtes/${docId}/pdf`;
+        link.download = `DTE_${tipoDte}_${docFolio}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
         router.refresh();
       }
     } catch {
+      setShowPreview(false);
       setError("No se pudo conectar con el servidor");
     } finally {
       setSubmitting(false);
@@ -314,6 +345,12 @@ export function EmitirClient({
           </div>
           <div className="flex items-center gap-2">
             <a
+              href={`/api/dtes/${result.id}/pdf`}
+              className="px-3 py-1.5 rounded-lg bg-[#102B42] text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Descargar PDF
+            </a>
+            <a
               href={`/api/dtes/${result.id}/xml`}
               className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
@@ -330,7 +367,7 @@ export function EmitirClient({
       )}
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleOpenPreview}
         className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-200"
       >
         <section className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -725,10 +762,147 @@ export function EmitirClient({
             disabled={submitting || cafBlocked || !rutValid}
             className="px-6 py-2.5 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-sm font-semibold transition-colors disabled:opacity-40 cursor-pointer"
           >
-            {submitting ? "Emitiendo..." : "Emitir documento"}
+            Continuar
           </button>
         </div>
       </form>
+
+      {showPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-4">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <p className="text-xs font-bold uppercase text-slate-800">
+                  {empresa?.razonSocial || "Ionetech SpA"}
+                </p>
+                {empresa && (
+                  <>
+                    <p className="text-xs text-slate-500">{empresa.giro}</p>
+                    <p className="text-xs text-slate-500">
+                      {empresa.direccion}, {empresa.comuna}, {empresa.ciudad}
+                    </p>
+                  </>
+                )}
+                {isTesting && (
+                  <p className="text-[11px] font-bold text-amber-700 mt-1">
+                    MODO PRUEBA — SIN VALIDEZ TRIBUTARIA
+                  </p>
+                )}
+              </div>
+              <div className="border-2 border-red-700 text-red-700 px-4 py-2 text-center rounded shrink-0">
+                <p className="text-[10px] font-bold uppercase tabular-nums">
+                  R.U.T.: {empresa ? RutValidator.formatDisplay(empresa.rut) : "11.111.111-1"}
+                </p>
+                <p className="text-xs font-bold uppercase">
+                  {getDteTypeLabel(tipoDte)}
+                </p>
+                <p className="text-[11px] font-semibold mt-0.5">Folio por asignar</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-lg">
+              <div>
+                <span className="font-semibold text-slate-600">Fecha Emisión:</span>{" "}
+                <span className="tabular-nums">{fechaEmision}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-slate-600">Tipo DTE:</span>{" "}
+                {tipoDte}
+              </div>
+              {tipoDte !== 39 && (
+                <>
+                  <div>
+                    <span className="font-semibold text-slate-600">Receptor:</span>{" "}
+                    {receptor.rznSocRecep}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-600">RUT:</span>{" "}
+                    <span className="tabular-nums">{receptor.rutRecep}</span>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="font-semibold text-slate-600">Giro:</span>{" "}
+                    {receptor.giroRecep}
+                  </div>
+                  <div className="col-span-2">
+                    <span className="font-semibold text-slate-600">Dirección:</span>{" "}
+                    {receptor.dirRecep}, {receptor.cmnaRecep}, {receptor.ciudadRecep}
+                  </div>
+                </>
+              )}
+              {needsRef && (
+                <div className="col-span-2 text-amber-800 font-semibold">
+                  Referencia SII: Tipo {referencia.tpoDocRef} Folio #{referencia.folioRef} —{" "}
+                  {referencia.razonRef}
+                </div>
+              )}
+            </div>
+
+            <table className="w-full text-xs border border-slate-200">
+              <thead className="bg-slate-100 text-slate-700">
+                <tr>
+                  <th className="p-2 text-left">#</th>
+                  <th className="p-2 text-left">Descripción</th>
+                  <th className="p-2 text-right">Cant.</th>
+                  <th className="p-2 text-right">P. Unit</th>
+                  <th className="p-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 tabular-nums">
+                {items.map((it, idx) => (
+                  <tr key={idx}>
+                    <td className="p-2">{idx + 1}</td>
+                    <td className="p-2">{it.nmbItem}</td>
+                    <td className="p-2 text-right">{it.qtyItem}</td>
+                    <td className="p-2 text-right">${it.prcItem.toLocaleString("es-CL")}</td>
+                    <td className="p-2 text-right font-semibold">
+                      ${Math.round(it.qtyItem * it.prcItem).toLocaleString("es-CL")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="flex flex-col items-end text-xs space-y-1 pt-2 tabular-nums">
+              {totals.mntNeto > 0 && (
+                <p>
+                  Neto: <strong>${totals.mntNeto.toLocaleString("es-CL")}</strong>
+                </p>
+              )}
+              {totals.mntExe > 0 && (
+                <p>
+                  Exento: <strong>${totals.mntExe.toLocaleString("es-CL")}</strong>
+                </p>
+              )}
+              <p>
+                IVA ({totals.tasaIVA}%):{" "}
+                <strong>${totals.iva.toLocaleString("es-CL")}</strong>
+              </p>
+              <p className="text-base font-bold text-[#102B42]">
+                TOTAL: ${totals.mntTotal.toLocaleString("es-CL")}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowPreview(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Volver a editar
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleConfirmEmit}
+                className="px-5 py-2 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {submitting ? "Emitiendo y generando PDF..." : "Confirmar y emitir"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
