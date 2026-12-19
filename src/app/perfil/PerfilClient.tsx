@@ -57,7 +57,7 @@ export function PerfilClient({
     <div className="max-w-xl mx-auto space-y-5">
       <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
         <KeyRound className="w-6 h-6 text-[#102B42]" />
-        Mi contraseña
+        Mi perfil
       </h2>
 
       <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-200">
