@@ -45,25 +45,6 @@ async function main() {
     },
   });
 
-  const existingCerts = await prisma.certificadoDigital.count({
-    where: { empresaId: empresa.id },
-  });
-
-  if (existingCerts === 0) {
-    const expDate = new Date();
-    expDate.setDate(expDate.getDate() + 12); // < 15 días para demostrar alerta preventiva
-    await prisma.certificadoDigital.create({
-      data: {
-        empresaId: empresa.id,
-        nombreArchivo: "certificado_ionetech_2026.pfx",
-        rutTitular: "19033897-5",
-        fechaEmision: new Date("2025-12-05"),
-        fechaVencimiento: expDate,
-        activo: true,
-      },
-    });
-  }
-
   const existingCafs = await prisma.archivoCaf.count({
     where: { empresaId: empresa.id },
   });
