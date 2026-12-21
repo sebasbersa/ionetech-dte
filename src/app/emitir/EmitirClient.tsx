@@ -144,13 +144,40 @@ export function EmitirClient({
   );
 
   const [submitting, setSubmitting] = useState(false);
+  const [pdfFormato, setPdfFormato] = useState<"carta" | "termico">("carta");
   const [error, setError] = useState("");
+  const [pdfNotice, setPdfNotice] = useState("");
   const [result, setResult] = useState<{
     id: string;
     folio: number;
     trackId: string;
     estado: string;
   } | null>(null);
+
+  async function downloadPdfFromApi(docId: string, docFolio: number, fmt: "carta" | "termico") {
+    setPdfNotice("");
+    try {
+      const pdfRes = await fetch(`/api/dtes/${docId}/pdf?formato=${fmt}`);
+      if (!pdfRes.ok) {
+        const errData = await pdfRes.json().catch(() => ({}));
+        setPdfNotice(
+          errData.error || "El documento fue emitido, pero no se pudo descargar el PDF desde IoneTax API."
+        );
+        return;
+      }
+      const blob = await pdfRes.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `DTE_${tipoDte}_${docFolio}_${fmt}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setPdfNotice("El documento fue emitido, pero falló la conexión al descargar el PDF.");
+    }
+  }
 
   const currentCaf = cafSummaries.find((c) => c.tipoDte === tipoDte);
   const cafBlocked = !isTesting && (!currentCaf || !currentCaf.vigente);
@@ -265,13 +292,8 @@ export function EmitirClient({
           trackId: data.documento.trackId,
           estado: data.documento.estadoSii,
         });
-        // Descarga automática del PDF del documento tributario emitido
-        const link = document.createElement("a");
-        link.href = `/api/dtes/${docId}/pdf`;
-        link.download = `DTE_${tipoDte}_${docFolio}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        // Descarga automática del PDF oficial desde IoneTax API con manejo de error visible
+        await downloadPdfFromApi(docId, docFolio, pdfFormato);
         router.refresh();
       }
     } catch {
@@ -335,6 +357,12 @@ export function EmitirClient({
         </div>
       )}
 
+      {pdfNotice && (
+        <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-sm text-amber-900">
+          {pdfNotice}
+        </div>
+      )}
+
       {result && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-emerald-900 text-sm">
           <div className="flex items-center gap-2 font-semibold tabular-nums">
@@ -343,13 +371,21 @@ export function EmitirClient({
               Documento emitido — Folio #{result.folio} · Track ID: {result.trackId} ({result.estado})
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={`/api/dtes/${result.id}/pdf`}
-              className="px-3 py-1.5 rounded-lg bg-[#102B42] text-xs font-semibold text-white hover:bg-slate-800"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadPdfFromApi(result.id, result.folio, "carta")}
+              className="px-3 py-1.5 rounded-lg bg-[#102B42] text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
             >
-              Descargar PDF
-            </a>
+              PDF Carta
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadPdfFromApi(result.id, result.folio, "termico")}
+              className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+            >
+              PDF 80mm
+            </button>
             <a
               href={`/api/dtes/${result.id}/xml`}
               className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
@@ -882,23 +918,36 @@ export function EmitirClient({
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => setShowPreview(false)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Volver a editar
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleConfirmEmit}
-                className="px-5 py-2 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-              >
-                {submitting ? "Emitiendo y generando PDF..." : "Confirmar y emitir"}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <label className="font-semibold">Formato PDF al emitir:</label>
+                <select
+                  value={pdfFormato}
+                  onChange={(e) => setPdfFormato(e.target.value as "carta" | "termico")}
+                  className="px-2 py-1 border border-slate-300 rounded-md bg-white text-xs"
+                >
+                  <option value="carta">Carta</option>
+                  <option value="termico">Térmico 80mm</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setShowPreview(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Volver a editar
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleConfirmEmit}
+                  className="px-5 py-2 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting ? "Emitiendo y descargando PDF..." : "Confirmar y emitir"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

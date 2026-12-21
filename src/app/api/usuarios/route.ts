@@ -53,8 +53,11 @@ export async function POST(req: Request) {
   if (!nombre || nombre.length > 100) {
     return NextResponse.json({ error: "Ingrese un nombre válido (máx. 100 caracteres)" }, { status: 400 });
   }
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: "Ingrese un correo electrónico válido" }, { status: 400 });
+  if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json(
+      { error: "Ingrese un correo electrónico válido (máx. 120 caracteres)" },
+      { status: 400 }
+    );
   }
   if (!rol) {
     return NextResponse.json({ error: "Rol inválido (use ADMIN o EMISOR)" }, { status: 400 });
@@ -70,24 +73,30 @@ export async function POST(req: Request) {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const usuario = await prisma.usuario.create({
-    data: {
-      empresaId: session.empresaId,
-      nombre,
-      email,
-      passwordHash,
-      rol: rol as UserRole,
-      activo: true,
-    },
-    select: {
-      id: true,
-      nombre: true,
-      email: true,
-      rol: true,
-      activo: true,
-      createdAt: true,
-    },
-  });
-
-  return NextResponse.json({ ok: true, usuario }, { status: 201 });
+  try {
+    const usuario = await prisma.usuario.create({
+      data: {
+        empresaId: session.empresaId,
+        nombre,
+        email,
+        passwordHash,
+        rol: rol as UserRole,
+        activo: true,
+      },
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        rol: true,
+        activo: true,
+        createdAt: true,
+      },
+    });
+    return NextResponse.json({ ok: true, usuario }, { status: 201 });
+  } catch (err: unknown) {
+    if (err && typeof err === "object" && "code" in err && err.code === "P2002") {
+      return NextResponse.json({ error: "Ya existe un usuario con ese correo" }, { status: 409 });
+    }
+    throw err;
+  }
 }

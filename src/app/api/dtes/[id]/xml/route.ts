@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { buildDteXmlDocument } from "@/domain/historial";
+import { getIonetaxClient } from "@/services/ionetax-client";
 
 export async function GET(
   _req: Request,
@@ -27,6 +28,22 @@ export async function GET(
 
   if (!documento) {
     return NextResponse.json({ error: "Documento no encontrado" }, { status: 404 });
+  }
+
+  const headers = {
+    "Content-Type": "application/xml; charset=utf-8",
+    "Content-Disposition": `attachment; filename="DTE_${documento.tipoDte}_${documento.folio}.xml"`,
+    "X-Content-Type-Options": "nosniff",
+  };
+
+  if (documento.apiDteId && process.env.IONETAX_MOCK_MODE === "false") {
+    try {
+      const apiClient = getIonetaxClient();
+      const signedXml = await apiClient.obtenerXmlDte(documento.apiDteId);
+      return new NextResponse(signedXml, { status: 200, headers });
+    } catch (err) {
+      console.error("Fallback a XML local por error en IoneTax XML:", err);
+    }
   }
 
   const xml = buildDteXmlDocument({
@@ -59,11 +76,5 @@ export async function GET(
     })),
   });
 
-  return new NextResponse(xml, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      "Content-Disposition": `attachment; filename="DTE_${documento.tipoDte}_${documento.folio}.xml"`,
-    },
-  });
+  return new NextResponse(xml, { status: 200, headers });
 }

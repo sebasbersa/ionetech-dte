@@ -92,9 +92,10 @@ describe("DteCalculator & DtePayloadBuilder (Emisión JSON - RF_03)", () => {
     });
 
     expect(payload.tipoDTE).toBe(61);
-    expect(payload.referencia?.tpoDocRef).toBe(33);
-    expect(payload.referencia?.folioRef).toBe(105);
-    expect(payload.referencia?.codRef).toBe(1);
+    expect(payload.referencias?.[0].nroLinRef).toBe(1);
+    expect(payload.referencias?.[0].tipoDocRef).toBe(33);
+    expect(payload.referencias?.[0].folioRef).toBe(105);
+    expect(payload.referencias?.[0].codRef).toBe(1);
     expect(payload.totales.mntTotal).toBe(11900);
   });
 

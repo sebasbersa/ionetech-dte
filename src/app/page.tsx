@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { CafPolicy } from "@/domain/caf";
 import { RutValidator } from "@/domain/rut";
 import { AppShell } from "@/components/AppShell";
+import { getIonetaxClient, type CertificadoApiItem } from "@/services/ionetax-client";
 
 export default async function DashboardPage({
   searchParams,
@@ -17,15 +18,11 @@ export default async function DashboardPage({
 
   const params = await searchParams;
 
-  const [empresa, cafs, certificados, ultimosDtes] = await Promise.all([
+  const [empresa, cafs, ultimosDtes] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: session.empresaId } }),
     prisma.archivoCaf.findMany({
       where: { empresaId: session.empresaId },
       orderBy: [{ tipoDte: "asc" }, { createdAt: "desc" }],
-    }),
-    prisma.certificadoDigital.findMany({
-      where: { empresaId: session.empresaId, activo: true },
-      orderBy: { fechaVencimiento: "asc" },
     }),
     prisma.documentoTributario.findMany({
       where: { empresaId: session.empresaId },
@@ -34,6 +31,21 @@ export default async function DashboardPage({
       take: 5,
     }),
   ]);
+
+  let apiCerts: CertificadoApiItem[] = [];
+  if (empresa) {
+    try {
+      const apiClient = getIonetaxClient();
+      apiCerts = (await apiClient.listarCertificados(empresa.rut)).filter(
+        (c) => c.activo && c.fechaVencimiento
+      );
+    } catch {
+      apiCerts = [];
+    }
+  }
+  apiCerts.sort((a, b) =>
+    String(a.fechaVencimiento || "").localeCompare(String(b.fechaVencimiento || ""))
+  );
 
   // Tomar el lote más reciente por cada tipo de DTE para evitar alertas de CAFs antiguos ya reemplazados
   const latestByType = new Map<number, (typeof cafs)[number]>();
@@ -53,17 +65,15 @@ export default async function DashboardPage({
     }),
   }));
 
-  const cert = certificados[0];
+  const cert = apiCerts[0];
   let certDays: number | null = null;
-  if (cert) {
-    const now = new Date();
-    const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    const expUtc = Date.UTC(
-      cert.fechaVencimiento.getUTCFullYear(),
-      cert.fechaVencimiento.getUTCMonth(),
-      cert.fechaVencimiento.getUTCDate()
-    );
-    certDays = Math.floor((expUtc - todayUtc) / (1000 * 60 * 60 * 24));
+  if (cert?.fechaVencimiento) {
+    const expDate = new Date(`${cert.fechaVencimiento.slice(0, 10)}T00:00:00.000Z`);
+    if (!Number.isNaN(expDate.getTime())) {
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      certDays = Math.floor((expDate.getTime() - todayUtc) / (1000 * 60 * 60 * 24));
+    }
   }
 
   return (
@@ -121,19 +131,29 @@ export default async function DashboardPage({
             ))}
 
           {cert && certDays !== null && certDays <= 15 && (
-            <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
-              <div className="text-sm">
-                <p className="font-bold">
-                  {certDays < 0
-                    ? `Certificado digital vencido hace ${Math.abs(certDays)} día(s)`
-                    : `Certificado digital por vencer en ${certDays} día(s)`}
-                </p>
-                <p className="text-xs mt-0.5">
-                  Archivo: {cert.nombreArchivo} — Fecha de vencimiento:{" "}
-                  {cert.fechaVencimiento.toISOString().slice(0, 10)}.
-                </p>
+            <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+                <div className="text-sm">
+                  <p className="font-bold">
+                    {certDays < 0
+                      ? `Certificado digital vencido hace ${Math.abs(certDays)} día(s)`
+                      : `Certificado digital por vencer en ${certDays} día(s)`}
+                  </p>
+                  <p className="text-xs mt-0.5">
+                    Archivo: {cert.nombreArchivo} — Fecha de vencimiento:{" "}
+                    {cert.fechaVencimiento?.slice(0, 10)}.
+                  </p>
+                </div>
               </div>
+              {session.rol === "ADMIN" && (
+                <Link
+                  href="/certificados"
+                  className="text-xs font-semibold text-red-900 underline shrink-0"
+                >
+                  Gestionar →
+                </Link>
+              )}
             </div>
           )}
         </div>

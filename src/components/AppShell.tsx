@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -39,6 +40,7 @@ export function AppShell({ user, children }: AppShellProps) {
     { href: "/clientes", label: "Clientes", icon: Contact, adminOnly: false },
     { href: "/empresa", label: "Datos Empresa", icon: Building2, adminOnly: true },
     { href: "/caf", label: "Folios CAF", icon: FileKey2, adminOnly: true },
+    { href: "/certificados", label: "Certificados", icon: ShieldCheck, adminOnly: true },
     { href: "/usuarios", label: "Usuarios", icon: Users, adminOnly: true },
     { href: "/perfil", label: "Mi perfil", icon: KeyRound, adminOnly: false },
   ].filter((item) => !item.adminOnly || user.rol === "ADMIN");

@@ -436,13 +436,20 @@ export function HistorialClient({
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 print:hidden">
+            <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 print:hidden">
               <a
-                href={`/api/dtes/${previewDoc.id}/pdf`}
+                href={`/api/dtes/${previewDoc.id}/pdf?formato=carta`}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#102B42] text-white text-xs font-semibold hover:bg-slate-800"
               >
                 <Download className="w-3.5 h-3.5" />
-                Descargar PDF
+                PDF Carta
+              </a>
+              <a
+                href={`/api/dtes/${previewDoc.id}/pdf?formato=termico`}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                PDF 80mm
               </a>
               <button
                 type="button"

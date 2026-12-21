@@ -73,32 +73,49 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-
-  const existing = await prisma.clienteReceptor.findUnique({
-    where: { empresaId_rut: { empresaId: session.empresaId, rut } },
-  });
-  if (existing) {
+  if (razonSocial.length > 150 || giro.length > 150 || direccion.length > 150) {
     return NextResponse.json(
-      { error: "Ya existe un cliente registrado con ese RUT" },
-      { status: 409 }
+      { error: "Razón social, giro y dirección admiten máximo 150 caracteres" },
+      { status: 400 }
+    );
+  }
+  if (comuna.length > 80 || ciudad.length > 80) {
+    return NextResponse.json(
+      { error: "Comuna y ciudad admiten máximo 80 caracteres" },
+      { status: 400 }
+    );
+  }
+  if (correo && (correo.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))) {
+    return NextResponse.json(
+      { error: "Correo electrónico inválido (máx. 120 caracteres)" },
+      { status: 400 }
     );
   }
 
-  const cliente = await prisma.clienteReceptor.create({
-    data: {
-      empresaId: session.empresaId,
-      rut,
-      razonSocial,
-      giro,
-      direccion,
-      comuna,
-      ciudad,
-      correo,
-    },
-    include: {
-      _count: { select: { documentos: true } },
-    },
-  });
-
-  return NextResponse.json({ ok: true, cliente }, { status: 201 });
+  try {
+    const cliente = await prisma.clienteReceptor.create({
+      data: {
+        empresaId: session.empresaId,
+        rut,
+        razonSocial,
+        giro,
+        direccion,
+        comuna,
+        ciudad,
+        correo,
+      },
+      include: {
+        _count: { select: { documentos: true } },
+      },
+    });
+    return NextResponse.json({ ok: true, cliente }, { status: 201 });
+  } catch (err: unknown) {
+    if (err && typeof err === "object" && "code" in err && err.code === "P2002") {
+      return NextResponse.json(
+        { error: "Ya existe un cliente registrado con ese RUT" },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 }

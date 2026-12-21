@@ -105,23 +105,83 @@ describe("IonetaxClient (Integración IoneTax API v1.2.0)", () => {
     expect(client).toBeInstanceOf(HttpIonetaxClient);
   });
 
-  it("HttpIonetaxClient.obtenerPdfDte descarga PDF desde IoneTax API con x-api-key", async () => {
-    const fakePdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]).buffer;
+  it("HttpIonetaxClient.obtenerPdfDte descarga PDF válido desde IoneTax API con formato y x-api-key", async () => {
+    const fakePdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]).buffer; // "%PDF-1"
     const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,
+      headers: { get: (k: string) => (k.toLowerCase() === "content-type" ? "application/pdf" : null) },
       arrayBuffer: async () => fakePdf,
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const httpClient = new HttpIonetaxClient("https://api.ionetax.cl", "secret-key");
-    const result = await httpClient.obtenerPdfDte("api-123");
-    expect(result.byteLength).toBe(4);
+    const result = await httpClient.obtenerPdfDte("api-123", "carta");
+    expect(result.byteLength).toBe(6);
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.ionetax.cl/api/v1/dtes/api-123/pdf",
-      {
+      "https://api.ionetax.cl/api/v1/dtes/api-123/pdf?formato=carta",
+      expect.objectContaining({
         method: "GET",
         headers: { "x-api-key": "secret-key" },
-      }
+      })
     );
+  });
+
+  it("HttpIonetaxClient.obtenerPdfDte rechaza ID inseguro o contenido que no sea PDF", async () => {
+    const httpClient = new HttpIonetaxClient("https://api.ionetax.cl", "secret-key");
+    await expect(httpClient.obtenerPdfDte("../hack")).rejects.toThrow(/inválido/i);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => "text/html" },
+        arrayBuffer: async () => new Uint8Array([1, 2, 3, 4, 5]).buffer,
+      })
+    );
+    await expect(httpClient.obtenerPdfDte("api-123")).rejects.toThrow(/PDF válido/i);
+  });
+
+  it("HttpIonetaxClient gestiona certificados digitales (listar, cargar, eliminar)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          certificados: [
+            {
+              id: "cert_1",
+              nombreArchivo: "firma_2026.pfx",
+              rutTitular: "11111111-1",
+              fechaVencimiento: "2027-06-30",
+              activo: true,
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ estado: 1, mensaje: "OK" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ estado: 1, mensaje: "Eliminado" }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const httpClient = new HttpIonetaxClient("https://api.ionetax.cl", "secret-key");
+    const certs = await httpClient.listarCertificados("11111111-1");
+    expect(certs).toHaveLength(1);
+    expect(certs[0].id).toBe("cert_1");
+
+    const up = await httpClient.cargarCertificado({
+      rutEmpresa: "11111111-1",
+      pfxBase64: "MIIJcA==",
+      password: "clave",
+    });
+    expect(up.estado).toBe(1);
+
+    const del = await httpClient.eliminarCertificado("cert_1");
+    expect(del.estado).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

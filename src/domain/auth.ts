@@ -8,9 +8,11 @@ export type UserRole = "ADMIN" | "EMISOR";
 const ADMIN_ONLY_PREFIXES = [
   "/empresa",
   "/caf",
+  "/certificados",
   "/usuarios",
   "/api/empresa",
   "/api/caf",
+  "/api/certificados",
   "/api/usuarios",
 ];
 const AUTHENTICATED_PREFIXES = [

@@ -186,7 +186,7 @@ export function ClientesClient({
       )}
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        {clientes.length > 5 && (
+        {clientes.length > 0 && (
           <div className="p-3 border-b border-slate-200">
             <div className="relative max-w-sm">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />

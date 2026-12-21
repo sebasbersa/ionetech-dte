@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "./prisma";
 import type { UserRole } from "@/domain/auth";
 
 export interface SessionPayload {
@@ -47,12 +48,27 @@ export async function getSession(): Promise<SessionPayload | null> {
 
   try {
     const { payload } = await jwtVerify(token, getSessionSecret());
+    const userId = String(payload.userId);
+    const dbUser = await prisma.usuario.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        empresaId: true,
+        email: true,
+        nombre: true,
+        rol: true,
+        activo: true,
+      },
+    });
+    if (!dbUser || !dbUser.activo) {
+      return null;
+    }
     return {
-      userId: String(payload.userId),
-      empresaId: String(payload.empresaId),
-      email: String(payload.email),
-      nombre: String(payload.nombre),
-      rol: payload.rol as UserRole,
+      userId: dbUser.id,
+      empresaId: dbUser.empresaId,
+      email: dbUser.email,
+      nombre: dbUser.nombre,
+      rol: dbUser.rol as UserRole,
     };
   } catch {
     return null;

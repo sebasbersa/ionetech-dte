@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { getIonetaxClient } from "@/services/ionetax-client";
+import { getIonetaxClient, type PdfFormato } from "@/services/ionetax-client";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
+
+  const { searchParams } = new URL(req.url);
+  const formato: PdfFormato = searchParams.get("formato") === "termico" ? "termico" : "carta";
 
   const { id } = await context.params;
   const documento = await prisma.documentoTributario.findFirst({
@@ -38,17 +41,21 @@ export async function GET(
 
   try {
     const apiClient = getIonetaxClient();
-    const pdfBytes = await apiClient.obtenerPdfDte(documento.apiDteId);
+    const pdfBytes = await apiClient.obtenerPdfDte(documento.apiDteId, formato);
 
     return new NextResponse(pdfBytes, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="DTE_${documento.tipoDte}_${documento.folio}.pdf"`,
+        "Content-Disposition": `attachment; filename="DTE_${documento.tipoDte}_${documento.folio}_${formato}.pdf"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error al obtener PDF desde IoneTax API";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("Error obtenerPdfDte:", err);
+    return NextResponse.json(
+      { error: "No se pudo obtener el PDF oficial desde IoneTax API" },
+      { status: 502 }
+    );
   }
 }

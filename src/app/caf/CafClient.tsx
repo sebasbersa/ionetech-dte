@@ -120,7 +120,14 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
           />
           <button
             type="button"
-            onClick={() => setShowManualXml((v) => !v)}
+            onClick={() =>
+              setShowManualXml((v) => {
+                if (v && !fileName) {
+                  setXmlContenido("");
+                }
+                return !v;
+              })
+            }
             className="text-xs font-medium text-slate-500 hover:text-slate-800 underline cursor-pointer"
           >
             {showManualXml ? "Ocultar XML manual" : "Pegar XML manualmente"}

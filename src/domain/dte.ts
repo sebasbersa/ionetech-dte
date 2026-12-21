@@ -46,7 +46,14 @@ export interface EmitirDteApiPayload {
   termPagoGlosa?: string;
   isTesting?: boolean;
   receptor?: DteReceptorInput;
-  referencia?: DteReferenciaInput;
+  referencias?: Array<{
+    nroLinRef: number;
+    tipoDocRef: SupportedDteType;
+    folioRef: number;
+    fchRef: string;
+    codRef: CodRefType;
+    razonRef: string;
+  }>;
   totales: DteTotals;
   detalles: Array<{
     nroLinDet: number;
@@ -289,7 +296,18 @@ export class DtePayloadBuilder {
             ciudadRecep: params.receptor.ciudadRecep.trim(),
           }
         : undefined,
-      referencia: validReferencia,
+      referencias: validReferencia
+        ? [
+            {
+              nroLinRef: 1,
+              tipoDocRef: validReferencia.tpoDocRef,
+              folioRef: validReferencia.folioRef,
+              fchRef: validReferencia.fchRef,
+              codRef: validReferencia.codRef,
+              razonRef: validReferencia.razonRef,
+            },
+          ]
+        : undefined,
       totales,
       detalles,
     };

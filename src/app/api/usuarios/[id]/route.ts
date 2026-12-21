@@ -78,18 +78,48 @@ export async function PATCH(
     data.passwordHash = await bcrypt.hash(String(body.newPassword), 10);
   }
 
-  const updated = await prisma.usuario.update({
-    where: { id: target.id },
-    data,
-    select: {
-      id: true,
-      nombre: true,
-      email: true,
-      rol: true,
-      activo: true,
-      createdAt: true,
-    },
-  });
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const removingAdmin =
+        target.rol === "ADMIN" &&
+        target.activo &&
+        (data.rol === "EMISOR" || data.activo === false);
+      if (removingAdmin) {
+        const activeAdmins = await tx.usuario.count({
+          where: {
+            empresaId: session.empresaId,
+            rol: "ADMIN",
+            activo: true,
+            id: { not: target.id },
+          },
+        });
+        if (activeAdmins === 0) {
+          throw new Error("LAST_ADMIN");
+        }
+      }
 
-  return NextResponse.json({ ok: true, usuario: updated });
+      return tx.usuario.update({
+        where: { id: target.id },
+        data,
+        select: {
+          id: true,
+          nombre: true,
+          email: true,
+          rol: true,
+          activo: true,
+          createdAt: true,
+        },
+      });
+    });
+
+    return NextResponse.json({ ok: true, usuario: updated });
+  } catch (err) {
+    if (err instanceof Error && err.message === "LAST_ADMIN") {
+      return NextResponse.json(
+        { error: "Debe existir al menos un usuario ADMIN activo" },
+        { status: 400 }
+      );
+    }
+    throw err;
+  }
 }

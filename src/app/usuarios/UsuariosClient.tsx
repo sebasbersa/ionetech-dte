@@ -76,6 +76,12 @@ export function UsuariosClient({
   }
 
   async function handleToggleActivo(u: UsuarioItem) {
+    if (
+      u.activo &&
+      !window.confirm(`¿Deshabilitar el acceso de ${u.email}? Su sesión activa quedará revocada.`)
+    ) {
+      return;
+    }
     setStatus(null);
     setBusyId(u.id);
     try {

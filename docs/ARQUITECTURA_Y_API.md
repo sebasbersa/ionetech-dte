@@ -44,11 +44,23 @@ Todos los endpoints privados exigen cookie JWT `ionetech_session` válida (`401`
 | `GET` | `/api/dtes` | `ADMIN`/`EMISOR` | Consulta historial con filtros (`tipoDte`, `folio`, `desde`, `hasta`, `estado`, `q`). |
 | `POST` | `/api/dtes/emitir` | `ADMIN`/`EMISOR` | Emite DTE (`33`, `34`, `39`, `56`, `61`) con bloqueo transaccional `FOR UPDATE` sobre CAF. |
 | `GET` | `/api/dtes/[id]` | `ADMIN`/`EMISOR` | Obtiene detalle completo de un DTE para visor/duplicación. |
-| `GET` | `/api/dtes/[id]/xml` | `ADMIN`/`EMISOR` | Descarga la representación XML SII del DTE (`application/xml`). |
+| `GET` | `/api/dtes/[id]/xml` | `ADMIN`/`EMISOR` | Descarga XML oficial firmado desde IoneTax (o respaldo local en modo mock). |
+| `GET` | `/api/dtes/[id]/pdf` | `ADMIN`/`EMISOR` | Proxy PDF oficial desde IoneTax (`?formato=carta` o `termico`, con verificación `%PDF-`). |
+| `POST` | `/api/dtes/previsualizar-pdf` | `ADMIN`/`EMISOR` | Genera borrador PDF sin consumir folio vía IoneTax API. |
+| `GET / POST` | `/api/clientes` | `ADMIN`/`EMISOR` | Lista y crea clientes receptores con validación Módulo 11 y longitudes. |
+| `PATCH / DELETE` | `/api/clientes/[id]` | `ADMIN`/`EMISOR` | Edita o elimina cliente (impide borrar si tiene DTEs asociados). |
+| `GET / POST` | `/api/certificados` | `ADMIN` | Proxy a IoneTax para listar y subir certificados `.pfx`/`.p12` (Base64 sin almacenamiento local). |
+| `DELETE` | `/api/certificados/[id]` | `ADMIN` | Elimina un certificado digital en IoneTax API. |
+| `GET / POST` | `/api/usuarios` | `ADMIN` | Lista y crea usuarios de la empresa (`ADMIN`/`EMISOR`). |
+| `PATCH` | `/api/usuarios/[id]` | `ADMIN` | Edita rol, habilita/deshabilita (protege último `ADMIN`) o restablece clave. |
+| `POST` | `/api/perfil/password` | `ADMIN`/`EMISOR` | Cambia la contraseña del usuario autenticado validando la clave actual. |
 
 ---
 
 ## 4. Integración Externa — IoneTax API v1.2.0
 
 - **Cargar CAF:** `POST {IONETAX_API_URL}/api/v1/timbrajes/cargar` (Header `x-api-key`, body `{ rutEmpresa, cafXml }`).
-- **Emitir DTE:** `POST {IONETAX_API_URL}/api/v1/dtes/emitir` (Header `x-api-key`, body `EmitirDteApiPayload` incluyendo `totales`, `detalles`, `receptor` y `referencia` para NC/ND).
+- **Emitir DTE:** `POST {IONETAX_API_URL}/api/v1/dtes/emitir` (Header `x-api-key`, body `EmitirDteApiPayload` con `totales`, `detalles`, `receptor` y `referencias[]` para NC/ND).
+- **Previsualización PDF (sin folio):** `POST {IONETAX_API_URL}/api/v1/dtes/previsualizar-pdf?formato=carta|termico`.
+- **PDF y XML Oficial:** `GET {IONETAX_API_URL}/api/v1/dtes/:id/pdf?formato=carta|termico` y `GET {IONETAX_API_URL}/api/v1/dtes/:id/xml`.
+- **Certificados Digitales:** `GET /api/v1/certificados/empresa/:rutEmpresa`, `POST /api/v1/certificados/cargar` (`{ rutEmpresa, pfxBase64, password }`) y `DELETE /api/v1/certificados/:certId`. *(No existe descarga del `.pfx` por seguridad de la llave privada).*

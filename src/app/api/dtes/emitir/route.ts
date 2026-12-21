@@ -153,11 +153,13 @@ export async function POST(req: Request) {
           trackId: apiResponse.dte.trackId,
           apiDteId: apiResponse.dte.id,
           esPrueba: isTesting,
-          tipoDocRef: payload.referencia?.tpoDocRef ?? null,
-          folioRef: payload.referencia?.folioRef ?? null,
-          fechaRef: payload.referencia ? new Date(`${payload.referencia.fchRef}T00:00:00.000Z`) : null,
-          codRef: payload.referencia?.codRef ?? null,
-          razonRef: payload.referencia?.razonRef ?? null,
+          tipoDocRef: payload.referencias?.[0]?.tipoDocRef ?? null,
+          folioRef: payload.referencias?.[0]?.folioRef ?? null,
+          fechaRef: payload.referencias?.[0]
+            ? new Date(`${payload.referencias[0].fchRef}T00:00:00.000Z`)
+            : null,
+          codRef: payload.referencias?.[0]?.codRef ?? null,
+          razonRef: payload.referencias?.[0]?.razonRef ?? null,
           detalles: {
             create: payload.detalles.map((d) => ({
               nroLinDet: d.nroLinDet,

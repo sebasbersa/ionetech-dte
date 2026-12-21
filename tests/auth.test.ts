@@ -6,6 +6,8 @@ describe("RoleGuard (Control de Acceso - RF_01)", () => {
     expect(RoleGuard.canAccess("ADMIN", "/")).toBe(true);
     expect(RoleGuard.canAccess("ADMIN", "/empresa")).toBe(true);
     expect(RoleGuard.canAccess("ADMIN", "/caf")).toBe(true);
+    expect(RoleGuard.canAccess("ADMIN", "/certificados")).toBe(true);
+    expect(RoleGuard.canAccess("ADMIN", "/api/certificados")).toBe(true);
     expect(RoleGuard.canAccess("ADMIN", "/usuarios")).toBe(true);
     expect(RoleGuard.canAccess("ADMIN", "/api/usuarios")).toBe(true);
     expect(RoleGuard.canAccess("ADMIN", "/perfil")).toBe(true);
@@ -28,6 +30,8 @@ describe("RoleGuard (Control de Acceso - RF_01)", () => {
   it("bloquea al rol EMISOR el acceso a rutas de configuración, CAF y gestión de usuarios", () => {
     expect(RoleGuard.canAccess("EMISOR", "/empresa")).toBe(false);
     expect(RoleGuard.canAccess("EMISOR", "/caf")).toBe(false);
+    expect(RoleGuard.canAccess("EMISOR", "/certificados")).toBe(false);
+    expect(RoleGuard.canAccess("EMISOR", "/api/certificados")).toBe(false);
     expect(RoleGuard.canAccess("EMISOR", "/usuarios")).toBe(false);
     expect(RoleGuard.canAccess("EMISOR", "/api/usuarios")).toBe(false);
     expect(RoleGuard.canAccess("EMISOR", "/api/usuarios/123")).toBe(false);

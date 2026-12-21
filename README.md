@@ -18,14 +18,14 @@ Portal web corporativo desarrollado para **Ionetech SpA** que simplifica y centr
 
 | ID | Requerimiento | Estado |
 | :--- | :--- | :--- |
-| `RF_01` | Inicio de sesión seguro y control de roles (`ADMIN` / `EMISOR`) | Implementado |
-| `RF_02` | Gestión de datos tributarios de la empresa emisora | Implementado |
-| `RF_03` | Emisión de Facturas Afectas (`33`), Exentas (`34`) y Boletas (`39`) | Implementado |
+| `RF_01` | Inicio de sesión seguro, revocación en BD, roles (`ADMIN`/`EMISOR`), `/usuarios` y `/perfil` | Implementado |
+| `RF_02` | Gestión de datos tributarios de la empresa emisora (`/empresa`) y mantenedor de `/clientes` | Implementado |
+| `RF_03` | Emisión de Facturas Afectas (`33`), Exentas (`34`) y Boletas (`39`) con previsualización y PDF oficial | Implementado |
 | `RF_04` | Duplicación rápida de documentos emitidos anteriormente | Implementado |
-| `RF_05` | Emisión de Notas de Crédito (`61`) y Débito (`56`) con referencia SII | Implementado |
-| `RF_06` | Historial local con filtros avanzados, visor PDF imprimible y descarga XML | Implementado |
+| `RF_05` | Emisión de Notas de Crédito (`61`) y Débito (`56`) con `referencias[]` SII | Implementado |
+| `RF_06` | Historial local con filtros avanzados, visor, PDF Carta/Térmico 80mm y XML firmado vía IoneTax API | Implementado |
 | `RF_07` | Carga, validación XML y sincronización de folios CAF | Implementado |
-| `RF_08` | Alertas preventivas de bajo stock, vencimiento de CAF y certificado digital | Implementado |
+| `RF_08` | Alertas preventivas de bajo stock/vencimiento de CAF y certificados digitales vía IoneTax API (`/certificados`) | Implementado |
 
 ---
 
@@ -102,15 +102,19 @@ npm run test:coverage
 ├── docs/                      # Documentación de arquitectura, APIs e informe ejecutivo
 ├── prisma/
 │   ├── schema.prisma          # Modelo relacional 3FN en PostgreSQL
-│   └── seed.ts                # Datos iniciales de empresa, usuarios y certificados
+│   └── seed.ts                # Datos iniciales de empresa y usuarios base (sin CAFs ni certificados ficticios)
 ├── src/
 │   ├── app/
-│   │   ├── api/               # Route Handlers REST (auth, empresa, caf, dtes)
+│   │   ├── api/               # Route Handlers REST (auth, empresa, caf, certificados, clientes, usuarios, perfil, dtes)
 │   │   ├── caf/               # Carga y estado de archivos CAF XML
-│   │   ├── emitir/            # Formulario de emisión (33, 34, 39, 56, 61) y duplicación
+│   │   ├── certificados/      # Gestión de certificados digitales (.pfx/.p12) vía IoneTax API (solo ADMIN)
+│   │   ├── clientes/          # Mantenedor CRUD de clientes receptores
+│   │   ├── emitir/            # Emisión (33, 34, 39, 56, 61), previsualización y auto-descarga PDF
 │   │   ├── empresa/           # Configuración tributaria de Ionetech SpA
-│   │   ├── historial/         # Historial, filtros, visor PDF imprimible y descarga XML
+│   │   ├── historial/         # Historial, filtros, visor, PDF Carta/80mm y descarga XML firmado
 │   │   ├── login/             # Inicio de sesión
+│   │   ├── perfil/            # Cambio de contraseña propia (todos los roles)
+│   │   ├── usuarios/          # Administración de usuarios y roles (solo ADMIN)
 │   │   └── page.tsx           # Dashboard ejecutivo y alertas preventivas
 │   ├── components/            # AppShell y componentes de navegación
 │   ├── domain/                # Reglas de negocio puras (SOLID): auth, caf, dte, historial, rut
