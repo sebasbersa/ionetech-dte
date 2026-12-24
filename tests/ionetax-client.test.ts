@@ -184,4 +184,38 @@ describe("IonetaxClient (Integración IoneTax API v1.2.0)", () => {
     expect(del.estado).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it("HttpIonetaxClient.listarCertificados soporta respuesta singular { certificado: { nombreTitular } }", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          estado: 1,
+          certificado: {
+            id: "049b89d8-510b-4592-88d8-8fd38c1132c4",
+            rutEmpresa: "11111111-1",
+            rutTitular: "13085122-3",
+            nombreTitular: "TITULAR  DEMO PRUEBA",
+            fechaEmision: "2025-02-11T21:18:18.000Z",
+            fechaVencimiento: "2028-02-11T21:18:18.000Z",
+            activo: true,
+          },
+        }),
+      })
+    );
+
+    const httpClient = new HttpIonetaxClient("https://api.ionetax.cl", "secret-key");
+    const certs = await httpClient.listarCertificados("11111111-1");
+    expect(certs).toEqual([
+      {
+        id: "049b89d8-510b-4592-88d8-8fd38c1132c4",
+        nombreArchivo: "TITULAR DEMO PRUEBA",
+        rutTitular: "13085122-3",
+        fechaEmision: "2025-02-11",
+        fechaVencimiento: "2028-02-11",
+        activo: true,
+      },
+    ]);
+  });
 });

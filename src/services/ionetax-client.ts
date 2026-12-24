@@ -46,11 +46,15 @@ function assertSafeId(value: string, label: string): string {
 }
 
 function normalizeCertItem(raw: Record<string, unknown>): CertificadoApiItem {
+  const displayName =
+    raw.nombreArchivo ??
+    raw.nombreTitular ??
+    raw.nombre ??
+    raw.archivo ??
+    "certificado.pfx";
   return {
     id: String(raw.id ?? ""),
-    nombreArchivo: String(
-      raw.nombreArchivo ?? raw.nombre ?? raw.archivo ?? "certificado.pfx"
-    ),
+    nombreArchivo: String(displayName).replace(/\s+/g, " ").trim(),
     rutTitular: String(raw.rutTitular ?? raw.rut ?? raw.titular ?? ""),
     fechaEmision: raw.fechaEmision
       ? String(raw.fechaEmision).slice(0, 10)
@@ -238,9 +242,17 @@ export class HttpIonetaxClient implements IIonetaxClient {
       throw new Error(`Error IoneTax API al listar certificados (${res.status}): ${errText}`);
     }
 
-    const data = (await res.json()) as { certificados?: Array<Record<string, unknown>> };
-    const list = Array.isArray(data.certificados) ? data.certificados : [];
-    return list.map(normalizeCertItem);
+    const data = (await res.json()) as {
+      certificados?: Array<Record<string, unknown>>;
+      certificado?: Record<string, unknown> | null;
+    };
+    if (Array.isArray(data.certificados)) {
+      return data.certificados.map(normalizeCertItem);
+    }
+    if (data.certificado && typeof data.certificado === "object") {
+      return [normalizeCertItem(data.certificado)];
+    }
+    return [];
   }
 
   async cargarCertificado(params: {
