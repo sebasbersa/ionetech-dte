@@ -28,9 +28,17 @@ describe("Historial, Duplicación (RF_04) y Visor/XML (RF_06)", () => {
       tipoDte: "999",
       folio: "-5",
       desde: "invalido",
+      hasta: "2026-99-99",
       q: "   ",
     });
     expect(empty).toEqual({});
+
+    const impossibleDates = buildHistorialFilter({
+      desde: "2026-02-29",
+      hasta: "2026-04-31",
+    });
+    expect(impossibleDates.desde).toBeUndefined();
+    expect(impossibleDates.hasta).toBeUndefined();
   });
 
   it("clona un DTE existente manteniendo cliente e ítems para duplicación (RF_04)", () => {

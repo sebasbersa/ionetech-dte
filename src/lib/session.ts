@@ -9,6 +9,7 @@ export interface SessionPayload {
   email: string;
   nombre: string;
   rol: UserRole;
+  tokenVersion: number;
 }
 
 const COOKIE_NAME = "ionetech_session";
@@ -58,9 +59,14 @@ export async function getSession(): Promise<SessionPayload | null> {
         nombre: true,
         rol: true,
         activo: true,
+        tokenVersion: true,
       },
     });
     if (!dbUser || !dbUser.activo) {
+      return null;
+    }
+    const jwtVersion = Number(payload.tokenVersion ?? 0);
+    if (jwtVersion !== dbUser.tokenVersion) {
       return null;
     }
     return {
@@ -69,6 +75,7 @@ export async function getSession(): Promise<SessionPayload | null> {
       email: dbUser.email,
       nombre: dbUser.nombre,
       rol: dbUser.rol as UserRole,
+      tokenVersion: dbUser.tokenVersion,
     };
   } catch {
     return null;

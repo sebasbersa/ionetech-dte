@@ -1,3 +1,4 @@
+import { parseIsoCalendarDate } from "./date";
 import { isSupportedDteType, type CodRefType, type DteItemInput, type DteReceptorInput, type SupportedDteType } from "./dte";
 import { RutValidator } from "./rut";
 
@@ -40,12 +41,19 @@ export function buildHistorialFilter(query: HistorialQueryParams): NormalizedHis
     }
   }
 
-  if (query.desde && /^\d{4}-\d{2}-\d{2}$/.test(query.desde)) {
-    filter.desde = new Date(`${query.desde}T00:00:00.000Z`);
+  if (query.desde) {
+    const parsedDesde = parseIsoCalendarDate(query.desde);
+    if (parsedDesde) {
+      filter.desde = parsedDesde;
+    }
   }
 
-  if (query.hasta && /^\d{4}-\d{2}-\d{2}$/.test(query.hasta)) {
-    filter.hasta = new Date(`${query.hasta}T23:59:59.999Z`);
+  if (query.hasta) {
+    const parsedHasta = parseIsoCalendarDate(query.hasta);
+    if (parsedHasta) {
+      parsedHasta.setUTCHours(23, 59, 59, 999);
+      filter.hasta = parsedHasta;
+    }
   }
 
   if (query.estado && query.estado.trim()) {

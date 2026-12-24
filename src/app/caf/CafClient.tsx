@@ -111,13 +111,21 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <input
-            type="file"
-            accept=".xml"
-            onChange={handleFileChange}
-            className="text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
-          />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <label className="inline-flex items-center px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors shrink-0">
+              Seleccionar archivo
+              <input
+                type="file"
+                accept=".xml"
+                onChange={handleFileChange}
+                className="sr-only"
+              />
+            </label>
+            <span className="text-xs text-slate-600 break-all">
+              {fileName || "Ningún archivo seleccionado"}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() =>
@@ -128,17 +136,11 @@ export function CafClient({ initialCafs }: { initialCafs: CafItem[] }) {
                 return !v;
               })
             }
-            className="text-xs font-medium text-slate-500 hover:text-slate-800 underline cursor-pointer"
+            className="text-xs font-medium text-slate-500 hover:text-slate-800 underline cursor-pointer shrink-0"
           >
             {showManualXml ? "Ocultar XML manual" : "Pegar XML manualmente"}
           </button>
         </div>
-
-        {fileName && !showManualXml && (
-          <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-            Archivo seleccionado: <strong className="text-slate-900">{fileName}</strong>
-          </p>
-        )}
 
         {showManualXml && (
           <textarea

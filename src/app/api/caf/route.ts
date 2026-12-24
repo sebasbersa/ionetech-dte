@@ -5,6 +5,20 @@ import { CafPolicy, CafXmlParser } from "@/domain/caf";
 import { RutValidator } from "@/domain/rut";
 import { getIonetaxClient } from "@/services/ionetax-client";
 
+const CAF_PUBLIC_SELECT = {
+  id: true,
+  empresaId: true,
+  tipoDte: true,
+  folioDesde: true,
+  folioHasta: true,
+  folioActual: true,
+  fechaAutorizacion: true,
+  fechaVencimiento: true,
+  estado: true,
+  sincronizadoApi: true,
+  createdAt: true,
+} as const;
+
 export async function GET() {
   try {
     const session = await getSession();
@@ -17,6 +31,7 @@ export async function GET() {
 
     const cafs = await prisma.archivoCaf.findMany({
       where: { empresaId: session.empresaId },
+      select: CAF_PUBLIC_SELECT,
       orderBy: [{ tipoDte: "asc" }, { createdAt: "desc" }],
     });
 
@@ -123,6 +138,7 @@ export async function POST(req: Request) {
         estado: "ACTIVO",
         sincronizadoApi: true,
       },
+      select: CAF_PUBLIC_SELECT,
     });
 
     return NextResponse.json({ ok: true, caf: created });

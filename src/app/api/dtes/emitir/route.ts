@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { CafPolicy } from "@/domain/caf";
-import { DtePayloadBuilder, isSupportedDteType } from "@/domain/dte";
+import { DtePayloadBuilder, isDteValidationError, isSupportedDteType } from "@/domain/dte";
 import { getIonetaxClient } from "@/services/ionetax-client";
 
 export async function POST(req: Request) {
@@ -195,20 +195,15 @@ export async function POST(req: Request) {
       ok: true,
       documento,
     });
-  } catch (err) {
+  } catch (err: unknown) {
+    if (err && typeof err === "object" && "code" in err && err.code === "P2000") {
+      return NextResponse.json(
+        { error: "Uno o más campos exceden el largo máximo permitido" },
+        { status: 400 }
+      );
+    }
     const message = err instanceof Error ? err.message : "Error al emitir DTE";
-    const isClientError =
-      message.includes("CAF") ||
-      message.includes("RUT") ||
-      message.includes("obligatorio") ||
-      message.includes("ítem") ||
-      message.includes("inválid") ||
-      message.includes("cantidad") ||
-      message.includes("precio") ||
-      message.includes("Fecha") ||
-      message.includes("referencia") ||
-      message.includes("Referencia") ||
-      message.includes("Complete");
+    const isClientError = isDteValidationError(message);
     return NextResponse.json({ error: message }, { status: isClientError ? 400 : 500 });
   }
 }

@@ -32,7 +32,6 @@ model Empresa {
 
   usuarios     Usuario[]
   cafs         ArchivoCaf[]
-  certificados CertificadoDigital[]
   clientes     ClienteReceptor[]
   documentos   DocumentoTributario[]
 
@@ -47,6 +46,7 @@ model Usuario {
   passwordHash String     @map("password_hash") @db.VarChar(255)
   rol          RolUsuario @default(EMISOR)
   activo       Boolean    @default(true)
+  tokenVersion Int        @default(0) @map("token_version")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
@@ -76,22 +76,6 @@ model ArchivoCaf {
 
   @@index([empresaId, tipoDte, estado])
   @@map("archivos_caf")
-}
-
-model CertificadoDigital {
-  id               String   @id @default(uuid())
-  empresaId        String   @map("empresa_id")
-  nombreArchivo    String   @map("nombre_archivo") @db.VarChar(150)
-  rutTitular       String   @map("rut_titular") @db.VarChar(12)
-  fechaEmision     DateTime @map("fecha_emision") @db.Date
-  fechaVencimiento DateTime @map("fecha_vencimiento") @db.Date
-  activo           Boolean  @default(true)
-  createdAt        DateTime @default(now()) @map("created_at")
-
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-
-  @@index([empresaId, activo])
-  @@map("certificados_digitales")
 }
 
 model ClienteReceptor {

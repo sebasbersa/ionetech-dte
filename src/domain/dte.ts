@@ -1,3 +1,5 @@
+import { validateClienteEmail, validateClienteFieldLength } from "./cliente";
+import { parseIsoCalendarDate } from "./date";
 import { RutValidator } from "./rut";
 
 export type SupportedDteType = 33 | 34 | 39 | 56 | 61;
@@ -172,6 +174,26 @@ export class DteCalculator {
   }
 }
 
+export function isDteValidationError(message: string): boolean {
+  return (
+    message.includes("CAF") ||
+    message.includes("RUT") ||
+    message.includes("obligatorio") ||
+    message.includes("ítem") ||
+    message.includes("inválid") ||
+    message.includes("cantidad") ||
+    message.includes("precio") ||
+    message.includes("Fecha") ||
+    message.includes("referencia") ||
+    message.includes("Referencia") ||
+    message.includes("Complete") ||
+    message.includes("caracteres") ||
+    message.includes("máximo") ||
+    message.includes("correo") ||
+    message.includes("Correo")
+  );
+}
+
 export class DtePayloadBuilder {
   static validateReferencia(ref?: DteReferenciaInput): DteReferenciaInput {
     if (!ref) {
@@ -183,8 +205,8 @@ export class DtePayloadBuilder {
     if (!Number.isInteger(ref.folioRef) || ref.folioRef <= 0) {
       throw new Error("El folio de referencia debe ser un número entero positivo");
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(ref.fchRef)) {
-      throw new Error("Fecha de referencia inválida (formato esperado YYYY-MM-DD)");
+    if (!parseIsoCalendarDate(ref.fchRef)) {
+      throw new Error("Fecha de referencia inválida o inexistente (formato esperado YYYY-MM-DD)");
     }
     if (ref.codRef !== 1 && ref.codRef !== 2 && ref.codRef !== 3) {
       throw new Error("Código de referencia SII inválido (use 1: Anula, 2: Corrige texto, 3: Corrige montos)");
@@ -222,12 +244,17 @@ export class DtePayloadBuilder {
       throw new Error(`Tipo de DTE inválido: ${params.tipoDte}`);
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(params.fechaEmision)) {
-      throw new Error("Fecha de emisión inválida (formato esperado YYYY-MM-DD)");
+    if (!parseIsoCalendarDate(params.fechaEmision)) {
+      throw new Error("Fecha de emisión inválida o inexistente (formato esperado YYYY-MM-DD)");
     }
 
     if (!Number.isInteger(params.formaPago) || params.formaPago < 1) {
       throw new Error("Forma de pago inválida");
+    }
+
+    const glosaPago = params.glosaPago?.trim() || "";
+    if (glosaPago.length > 100) {
+      throw new Error("La glosa de pago admite máximo 100 caracteres");
     }
 
     if (params.tipoDte !== 39) {
@@ -239,6 +266,25 @@ export class DtePayloadBuilder {
       }
       if (!r.rznSocRecep?.trim() || !r.giroRecep?.trim() || !r.dirRecep?.trim() || !r.cmnaRecep?.trim() || !r.ciudadRecep?.trim()) {
         throw new Error("Complete razón social, giro, dirección, comuna y ciudad del receptor");
+      }
+    }
+
+    if (params.receptor) {
+      const receptorChecks: Array<["razonSocial" | "giro" | "direccion" | "comuna" | "ciudad", string]> = [
+        ["razonSocial", params.receptor.rznSocRecep?.trim() || ""],
+        ["giro", params.receptor.giroRecep?.trim() || ""],
+        ["direccion", params.receptor.dirRecep?.trim() || ""],
+        ["comuna", params.receptor.cmnaRecep?.trim() || ""],
+        ["ciudad", params.receptor.ciudadRecep?.trim() || ""],
+      ];
+      for (const [field, value] of receptorChecks) {
+        const lenErr = validateClienteFieldLength(field, value);
+        if (lenErr) throw new Error(lenErr);
+      }
+      const correo = params.receptor.correoRecep?.trim() || "";
+      if (correo) {
+        const emailErr = validateClienteEmail(correo);
+        if (emailErr) throw new Error(emailErr);
       }
     }
 
@@ -258,6 +304,14 @@ export class DtePayloadBuilder {
       }
       if (nombre.length > 80) {
         throw new Error("El nombre del ítem no puede superar los 80 caracteres");
+      }
+      const vlrCodigo = item.vlrCodigo?.trim() || "";
+      if (vlrCodigo.length > 35) {
+        throw new Error("El código del ítem admite máximo 35 caracteres");
+      }
+      const unmdItem = item.unmdItem?.trim() || "UN";
+      if (unmdItem.length > 10) {
+        throw new Error("La unidad de medida del ítem admite máximo 10 caracteres");
       }
     }
 

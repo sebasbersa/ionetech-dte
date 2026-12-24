@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/session";
+import { createSessionCookie, getSession } from "@/lib/session";
 import { validatePasswordStrength, type UserRole } from "@/domain/auth";
 
 export async function PATCH(
@@ -37,6 +37,7 @@ export async function PATCH(
     rol?: UserRole;
     activo?: boolean;
     passwordHash?: string;
+    tokenVersion?: { increment: number };
   } = {};
 
   if (body.nombre !== undefined) {
@@ -76,6 +77,7 @@ export async function PATCH(
       return NextResponse.json({ error: pwdError }, { status: 400 });
     }
     data.passwordHash = await bcrypt.hash(String(body.newPassword), 10);
+    data.tokenVersion = { increment: 1 };
   }
 
   try {
@@ -103,16 +105,32 @@ export async function PATCH(
         data,
         select: {
           id: true,
+          empresaId: true,
           nombre: true,
           email: true,
           rol: true,
           activo: true,
+          tokenVersion: true,
           createdAt: true,
         },
       });
     });
 
-    return NextResponse.json({ ok: true, usuario: updated });
+    if (updated.id === session.userId && data.tokenVersion) {
+      await createSessionCookie({
+        userId: updated.id,
+        empresaId: updated.empresaId,
+        email: updated.email,
+        nombre: updated.nombre,
+        rol: updated.rol,
+        tokenVersion: updated.tokenVersion,
+      });
+    }
+
+    const { tokenVersion: _tv, empresaId: _emp, ...publicUsuario } = updated;
+    void _tv;
+    void _emp;
+    return NextResponse.json({ ok: true, usuario: publicUsuario });
   } catch (err) {
     if (err instanceof Error && err.message === "LAST_ADMIN") {
       return NextResponse.json(

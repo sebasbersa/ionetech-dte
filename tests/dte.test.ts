@@ -213,4 +213,77 @@ describe("DteCalculator & DtePayloadBuilder (Emisión JSON - RF_03)", () => {
       })
     ).toThrow(/80 caracteres/i);
   });
+
+  it("rechaza correo inválido, largos excedidos de receptor y fechas calendario imposibles", () => {
+    const baseReceptor = {
+      rutRecep: "76192083-9",
+      rznSocRecep: "DISTRIBUIDORA CHILE SPA",
+      giroRecep: "VENTA AL POR MAYOR",
+      dirRecep: "Av. Las Industrias 1420",
+      cmnaRecep: "SAN JOAQUIN",
+      ciudadRecep: "SANTIAGO",
+    };
+
+    expect(() =>
+      DtePayloadBuilder.build({
+        rutEmisor: "11111111-1",
+        tipoDte: 33,
+        fechaEmision: "2026-12-17",
+        formaPago: 1,
+        receptor: { ...baseReceptor, correoRecep: "correo-sin-arroba" },
+        items: [{ nmbItem: "SERVICIO", qtyItem: 1, prcItem: 1000 }],
+      })
+    ).toThrow(/correo/i);
+
+    expect(() =>
+      DtePayloadBuilder.build({
+        rutEmisor: "11111111-1",
+        tipoDte: 33,
+        fechaEmision: "2026-12-17",
+        formaPago: 1,
+        receptor: { ...baseReceptor, rznSocRecep: "A".repeat(151) },
+        items: [{ nmbItem: "SERVICIO", qtyItem: 1, prcItem: 1000 }],
+      })
+    ).toThrow(/150 caracteres/i);
+
+    expect(() =>
+      DtePayloadBuilder.build({
+        rutEmisor: "11111111-1",
+        tipoDte: 33,
+        fechaEmision: "2026-02-29",
+        formaPago: 1,
+        receptor: baseReceptor,
+        items: [{ nmbItem: "SERVICIO", qtyItem: 1, prcItem: 1000 }],
+      })
+    ).toThrow(/Fecha de emisión/i);
+
+    expect(() =>
+      DtePayloadBuilder.build({
+        rutEmisor: "11111111-1",
+        tipoDte: 61,
+        fechaEmision: "2026-12-17",
+        formaPago: 1,
+        receptor: baseReceptor,
+        referencia: {
+          tpoDocRef: 33,
+          folioRef: 10,
+          fchRef: "2026-99-99",
+          codRef: 1,
+          razonRef: "Anula",
+        },
+        items: [{ nmbItem: "SERVICIO", qtyItem: 1, prcItem: 1000 }],
+      })
+    ).toThrow(/Fecha de referencia/i);
+
+    expect(() =>
+      DtePayloadBuilder.build({
+        rutEmisor: "11111111-1",
+        tipoDte: 39,
+        fechaEmision: "2026-12-17",
+        formaPago: 1,
+        glosaPago: "G".repeat(101),
+        items: [{ nmbItem: "SERVICIO", qtyItem: 1, prcItem: 1000 }],
+      })
+    ).toThrow(/100 caracteres/i);
+  });
 });

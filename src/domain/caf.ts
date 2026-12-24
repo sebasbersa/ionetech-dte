@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { parseIsoCalendarDate } from "./date";
 import { RutValidator } from "./rut";
 
 export interface ParsedCaf {
@@ -67,17 +68,9 @@ export class CafXmlParser {
       throw new Error("Rango de folios inválido en el CAF");
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-      throw new Error(`Fecha de autorización inválida en el CAF: ${fechaStr}`);
-    }
-    const [y, m, d] = fechaStr.split("-").map(Number);
-    const fechaAutorizacion = new Date(Date.UTC(y, m - 1, d));
-    if (
-      fechaAutorizacion.getUTCFullYear() !== y ||
-      fechaAutorizacion.getUTCMonth() !== m - 1 ||
-      fechaAutorizacion.getUTCDate() !== d
-    ) {
-      throw new Error(`Fecha de autorización inexistente en el CAF: ${fechaStr}`);
+    const fechaAutorizacion = parseIsoCalendarDate(fechaStr);
+    if (!fechaAutorizacion) {
+      throw new Error(`Fecha de autorización inválida o inexistente en el CAF: ${fechaStr}`);
     }
 
     const fechaVencimiento = new Date(fechaAutorizacion);

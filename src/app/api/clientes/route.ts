@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { validateClienteEmail, validateClienteFieldLength } from "@/domain/cliente";
 import { RutValidator } from "@/domain/rut";
 
 export async function GET(req: Request) {
@@ -73,23 +74,24 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  if (razonSocial.length > 150 || giro.length > 150 || direccion.length > 150) {
-    return NextResponse.json(
-      { error: "Razón social, giro y dirección admiten máximo 150 caracteres" },
-      { status: 400 }
-    );
+  const lengthChecks: Array<["razonSocial" | "giro" | "direccion" | "comuna" | "ciudad", string]> = [
+    ["razonSocial", razonSocial],
+    ["giro", giro],
+    ["direccion", direccion],
+    ["comuna", comuna],
+    ["ciudad", ciudad],
+  ];
+  for (const [field, value] of lengthChecks) {
+    const lenErr = validateClienteFieldLength(field, value);
+    if (lenErr) {
+      return NextResponse.json({ error: lenErr }, { status: 400 });
+    }
   }
-  if (comuna.length > 80 || ciudad.length > 80) {
-    return NextResponse.json(
-      { error: "Comuna y ciudad admiten máximo 80 caracteres" },
-      { status: 400 }
-    );
-  }
-  if (correo && (correo.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))) {
-    return NextResponse.json(
-      { error: "Correo electrónico inválido (máx. 120 caracteres)" },
-      { status: 400 }
-    );
+  if (correo) {
+    const emailErr = validateClienteEmail(correo);
+    if (emailErr) {
+      return NextResponse.json({ error: emailErr }, { status: 400 });
+    }
   }
 
   try {
@@ -110,11 +112,19 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ ok: true, cliente }, { status: 201 });
   } catch (err: unknown) {
-    if (err && typeof err === "object" && "code" in err && err.code === "P2002") {
-      return NextResponse.json(
-        { error: "Ya existe un cliente registrado con ese RUT" },
-        { status: 409 }
-      );
+    if (err && typeof err === "object" && "code" in err) {
+      if (err.code === "P2002") {
+        return NextResponse.json(
+          { error: "Ya existe un cliente registrado con ese RUT" },
+          { status: 409 }
+        );
+      }
+      if (err.code === "P2000") {
+        return NextResponse.json(
+          { error: "Uno o más campos exceden el largo máximo permitido" },
+          { status: 400 }
+        );
+      }
     }
     throw err;
   }

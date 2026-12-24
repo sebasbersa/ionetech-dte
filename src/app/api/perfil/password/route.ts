@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/session";
+import { createSessionCookie, getSession } from "@/lib/session";
 import { validatePasswordStrength } from "@/domain/auth";
 
 export async function POST(req: Request) {
@@ -50,9 +50,29 @@ export async function POST(req: Request) {
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
-  await prisma.usuario.update({
+  const updated = await prisma.usuario.update({
     where: { id: user.id },
-    data: { passwordHash },
+    data: {
+      passwordHash,
+      tokenVersion: { increment: 1 },
+    },
+    select: {
+      id: true,
+      empresaId: true,
+      email: true,
+      nombre: true,
+      rol: true,
+      tokenVersion: true,
+    },
+  });
+
+  await createSessionCookie({
+    userId: updated.id,
+    empresaId: updated.empresaId,
+    email: updated.email,
+    nombre: updated.nombre,
+    rol: updated.rol,
+    tokenVersion: updated.tokenVersion,
   });
 
   return NextResponse.json({ ok: true, mensaje: "Contraseña actualizada correctamente" });

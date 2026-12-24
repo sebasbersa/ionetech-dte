@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { validateClienteEmail, validateClienteFieldLength } from "@/domain/cliente";
 import { RutValidator } from "@/domain/rut";
 
 export async function PATCH(
@@ -75,23 +76,54 @@ export async function PATCH(
           { status: 400 }
         );
       }
+      const lenErr = validateClienteFieldLength(field, value);
+      if (lenErr) {
+        return NextResponse.json({ error: lenErr }, { status: 400 });
+      }
       data[field] = value;
     }
   }
 
   if (body.correo !== undefined) {
-    data.correo = body.correo ? String(body.correo).trim() : null;
+    const correo = body.correo ? String(body.correo).trim() : "";
+    if (correo) {
+      const emailErr = validateClienteEmail(correo);
+      if (emailErr) {
+        return NextResponse.json({ error: emailErr }, { status: 400 });
+      }
+      data.correo = correo;
+    } else {
+      data.correo = null;
+    }
   }
 
-  const updated = await prisma.clienteReceptor.update({
-    where: { id: target.id },
-    data,
-    include: {
-      _count: { select: { documentos: true } },
-    },
-  });
+  try {
+    const updated = await prisma.clienteReceptor.update({
+      where: { id: target.id },
+      data,
+      include: {
+        _count: { select: { documentos: true } },
+      },
+    });
 
-  return NextResponse.json({ ok: true, cliente: updated });
+    return NextResponse.json({ ok: true, cliente: updated });
+  } catch (err: unknown) {
+    if (err && typeof err === "object" && "code" in err) {
+      if (err.code === "P2002") {
+        return NextResponse.json(
+          { error: "Ya existe otro cliente con ese RUT" },
+          { status: 409 }
+        );
+      }
+      if (err.code === "P2000") {
+        return NextResponse.json(
+          { error: "Uno o más campos exceden el largo máximo permitido" },
+          { status: 400 }
+        );
+      }
+    }
+    throw err;
+  }
 }
 
 export async function DELETE(

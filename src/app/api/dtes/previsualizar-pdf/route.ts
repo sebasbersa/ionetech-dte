@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { DtePayloadBuilder, isSupportedDteType } from "@/domain/dte";
+import { DtePayloadBuilder, isDteValidationError, isSupportedDteType } from "@/domain/dte";
 import { getIonetaxClient, type PdfFormato } from "@/services/ionetax-client";
 
 export async function POST(req: Request) {
@@ -69,15 +69,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("Error previsualizarPdfDte:", err);
     const message = err instanceof Error ? err.message : "Error al previsualizar PDF";
-    const isClientError =
-      message.includes("RUT") ||
-      message.includes("obligatorio") ||
-      message.includes("ítem") ||
-      message.includes("inválid") ||
-      message.includes("cantidad") ||
-      message.includes("precio") ||
-      message.includes("referencia") ||
-      message.includes("Complete");
+    const isClientError = isDteValidationError(message);
     return NextResponse.json(
       { error: isClientError ? message : "No se pudo obtener la previsualización PDF desde IoneTax API" },
       { status: isClientError ? 400 : 502 }

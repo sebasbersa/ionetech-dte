@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSessionCookie } from "@/lib/session";
+import {
+  checkLoginRateLimit,
+  clearLoginRateLimit,
+  registerLoginFailure,
+} from "@/lib/rate-limit";
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim() || "unknown";
+  }
+  return req.headers.get("x-real-ip")?.trim() || "local";
+}
 
 export async function POST(req: Request) {
   let body: { email?: string; password?: string };
@@ -21,11 +34,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const rateLimitKey = `${getClientIp(req)}:${normalizedEmail}`;
+    const limitStatus = checkLoginRateLimit(rateLimitKey);
+    if (!limitStatus.allowed) {
+      return NextResponse.json(
+        { error: "Demasiados intentos fallidos. Intenta nuevamente más tarde." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limitStatus.retryAfterSeconds) },
+        }
+      );
+    }
+
     const user = await prisma.usuario.findUnique({
-      where: { email: String(email).trim().toLowerCase() },
+      where: { email: normalizedEmail },
     });
 
     if (!user || !user.activo) {
+      registerLoginFailure(rateLimitKey);
       return NextResponse.json(
         { error: "Credenciales inválidas" },
         { status: 401 }
@@ -34,11 +61,14 @@ export async function POST(req: Request) {
 
     const valid = await bcrypt.compare(String(password), user.passwordHash);
     if (!valid) {
+      registerLoginFailure(rateLimitKey);
       return NextResponse.json(
         { error: "Credenciales inválidas" },
         { status: 401 }
       );
     }
+
+    clearLoginRateLimit(rateLimitKey);
 
     await createSessionCookie({
       userId: user.id,
@@ -46,6 +76,7 @@ export async function POST(req: Request) {
       email: user.email,
       nombre: user.nombre,
       rol: user.rol,
+      tokenVersion: user.tokenVersion,
     });
 
     return NextResponse.json({

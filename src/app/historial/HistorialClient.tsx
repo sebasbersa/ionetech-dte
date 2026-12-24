@@ -139,7 +139,7 @@ export function HistorialClient({
 
       <form
         onSubmit={applyFilters}
-        className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 md:grid-cols-7 gap-3 items-end print:hidden"
+        className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end print:hidden"
       >
         <div>
           <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tipo DTE</label>
@@ -212,11 +212,11 @@ export function HistorialClient({
             className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="sm:col-span-2 lg:col-span-6 flex items-center justify-end gap-2 pt-1">
           <button
             type="submit"
             disabled={loading}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#102B42] text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#102B42] text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" />
             {loading ? "..." : "Filtrar"}
@@ -224,7 +224,7 @@ export function HistorialClient({
           <button
             type="button"
             onClick={clearFilters}
-            className="px-2.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-2 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
           >
             Limpiar
           </button>
@@ -263,7 +263,7 @@ export function HistorialClient({
                     )}
                   </td>
                   <td className="py-3 px-4 font-mono font-semibold tabular-nums">#{d.folio}</td>
-                  <td className="py-3 px-4 text-slate-600 tabular-nums">{d.fechaEmision}</td>
+                  <td className="py-3 px-4 text-slate-600 tabular-nums whitespace-nowrap">{d.fechaEmision}</td>
                   <td className="py-3 px-4">
                     <p className="font-medium text-slate-800">
                       {d.cliente?.razonSocial || "Consumidor Final"}
