@@ -386,12 +386,6 @@ export function EmitirClient({
             >
               PDF 80mm
             </button>
-            <a
-              href={`/api/dtes/${result.id}/xml`}
-              className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-            >
-              Descargar XML
-            </a>
             <Link
               href="/historial"
               className="px-3 py-1.5 rounded-lg bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800"

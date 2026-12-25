@@ -298,13 +298,6 @@ export function HistorialClient({
                         <Eye className="w-3 h-3" />
                         Ver
                       </button>
-                      <a
-                        href={`/api/dtes/${d.id}/xml`}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        <Download className="w-3 h-3" />
-                        XML
-                      </a>
                       <Link
                         href={`/emitir?duplicar=${d.id}`}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-[#102B42] hover:bg-slate-100"

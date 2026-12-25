@@ -278,19 +278,13 @@ export default async function DashboardPage({
                           {d.estadoSii}
                         </span>
                       </td>
-                      <td className="px-6 py-3 text-right whitespace-nowrap space-x-2">
+                      <td className="px-6 py-3 text-right whitespace-nowrap">
                         <Link
                           href={`/emitir?duplicar=${d.id}`}
                           className="text-xs font-semibold text-[#102B42] hover:underline"
                         >
                           Duplicar
                         </Link>
-                        <a
-                          href={`/api/dtes/${d.id}/xml`}
-                          className="text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline"
-                        >
-                          XML
-                        </a>
                       </td>
                     </tr>
                   ))}
