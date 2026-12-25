@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
-  KeyRound,
+  Pencil,
   Plus,
   Users,
   X,
@@ -27,6 +28,7 @@ export function UsuariosClient({
   currentUserId: string;
   initialUsuarios: UsuarioItem[];
 }) {
+  const router = useRouter();
   const [usuarios, setUsuarios] = useState<UsuarioItem[]>(initialUsuarios);
   const [status, setStatus] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -40,9 +42,10 @@ export function UsuariosClient({
   }>({ nombre: "", email: "", rol: "EMISOR", password: "" });
   const [creating, setCreating] = useState(false);
 
-  const [resetTarget, setResetTarget] = useState<UsuarioItem | null>(null);
-  const [resetPassword, setResetPassword] = useState("");
-  const [resetting, setResetting] = useState(false);
+  const [editTarget, setEditTarget] = useState<UsuarioItem | null>(null);
+  const [editNombre, setEditNombre] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -140,32 +143,53 @@ export function UsuariosClient({
     }
   }
 
-  async function handleResetPassword(e: React.FormEvent) {
+  async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!resetTarget) return;
+    if (!editTarget) return;
+    const nombre = editNombre.trim();
+    if (!nombre) {
+      setStatus({ type: "err", msg: "El nombre no puede estar vacío" });
+      return;
+    }
     setStatus(null);
-    setResetting(true);
+    setSavingEdit(true);
     try {
-      const res = await fetch(`/api/usuarios/${resetTarget.id}`, {
+      const payload: { nombre: string; newPassword?: string } = { nombre };
+      if (editPassword.length > 0) {
+        payload.newPassword = editPassword;
+      }
+      const res = await fetch(`/api/usuarios/${editTarget.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newPassword: resetPassword }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
-        setStatus({ type: "err", msg: data.error || "No se pudo restablecer la clave" });
+        setStatus({ type: "err", msg: data.error || "No se pudo actualizar el usuario" });
       } else {
+        setUsuarios((prev) =>
+          prev.map((item) =>
+            item.id === editTarget.id ? { ...item, nombre: data.usuario.nombre } : item
+          )
+        );
         setStatus({
           type: "ok",
-          msg: `Contraseña restablecida para ${resetTarget.email}.`,
+          msg: payload.newPassword
+            ? `Nombre y contraseña actualizados para ${editTarget.email}.`
+            : `Usuario ${editTarget.email} actualizado.`,
         });
-        setResetTarget(null);
-        setResetPassword("");
+        const editedSelf = editTarget.id === currentUserId;
+        setEditTarget(null);
+        setEditNombre("");
+        setEditPassword("");
+        if (editedSelf) {
+          router.refresh();
+        }
       }
     } catch {
       setStatus({ type: "err", msg: "No se pudo conectar con el servidor" });
     } finally {
-      setResetting(false);
+      setSavingEdit(false);
     }
   }
 
@@ -260,13 +284,14 @@ export function UsuariosClient({
                       <button
                         type="button"
                         onClick={() => {
-                          setResetTarget(u);
-                          setResetPassword("");
+                          setEditTarget(u);
+                          setEditNombre(u.nombre);
+                          setEditPassword("");
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                       >
-                        <KeyRound className="w-3 h-3" />
-                        Clave
+                        <Pencil className="w-3 h-3" />
+                        Editar
                       </button>
                       <button
                         type="button"
@@ -381,17 +406,17 @@ export function UsuariosClient({
         </div>
       )}
 
-      {resetTarget && (
+      {editTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
-            onSubmit={handleResetPassword}
+            onSubmit={handleSaveEdit}
             className="bg-white rounded-xl max-w-md w-full border border-slate-200 p-6 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base text-slate-900">Restablecer contraseña</h3>
+              <h3 className="font-bold text-base text-slate-900">Editar usuario</h3>
               <button
                 type="button"
-                onClick={() => setResetTarget(null)}
+                onClick={() => setEditTarget(null)}
                 className="text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -399,19 +424,33 @@ export function UsuariosClient({
             </div>
 
             <p className="text-xs text-slate-600">
-              Usuario: <strong className="text-slate-900">{resetTarget.email}</strong>
+              Usuario: <strong className="text-slate-900">{editTarget.email}</strong>
             </p>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nueva contraseña * (mín. 8 caracteres)
+                Nombre *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={100}
+                value={editNombre}
+                onChange={(e) => setEditNombre(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nueva contraseña (opcional, mín. 8 caracteres)
               </label>
               <input
                 type="password"
-                required
                 minLength={8}
-                value={resetPassword}
-                onChange={(e) => setResetPassword(e.target.value)}
+                placeholder="Dejar en blanco para mantener la contraseña actual"
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
             </div>
@@ -419,17 +458,17 @@ export function UsuariosClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setResetTarget(null)}
+                onClick={() => setEditTarget(null)}
                 className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={resetting}
+                disabled={savingEdit}
                 className="px-4 py-2 rounded-lg bg-[#102B42] hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
-                {resetting ? "Guardando..." : "Guardar clave"}
+                {savingEdit ? "Guardando..." : "Guardar cambios"}
               </button>
             </div>
           </form>
